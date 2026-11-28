@@ -1,5 +1,5 @@
 # Fake Keycloak on :9001 (JWKS + RFC 8693 token exchange) and fake OpenAI-compatible model on :9002
-import json, asyncio, time, uuid
+import json, asyncio, os, time, uuid
 from aiohttp import web
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -77,9 +77,19 @@ async def token(r):
          "preferred_username":s.get("preferred_username"),"roles":s.get("roles",[])}
     return web.json_response({"access_token": jwt.encode(t, key, algorithm="RS256", headers={"kid":"k1"}),
                               "token_type":"Bearer","expires_in":t["exp"]-now})
-async def models(r): return web.json_response({"object":"list","data":[{"id":"llama3.2:1b"},{"id":"llama3.2:3b"},{"id":"secret-model"}]})
+# Locked model: with MODEL_KEY set, the fake model answers only requests that carry that key,
+# like a model server started with an API key. SEEN records what callers presented.
+MODEL_KEY = os.environ.get("MODEL_KEY", ""); SEEN = {"auth": []}
+def locked(r):
+    a = r.headers.get("Authorization", ""); SEEN["auth"].append(a)
+    return bool(MODEL_KEY) and a != f"Bearer {MODEL_KEY}"
+async def seen(r): return web.json_response({"only_key": all(a == f"Bearer {MODEL_KEY}" for a in SEEN["auth"] if a), "n": len(SEEN["auth"])})
+async def models(r):
+    if locked(r): return web.json_response({"error": "invalid api key"}, status=401)
+    return web.json_response({"object":"list","data":[{"id":"llama3.2:1b"},{"id":"llama3.2:3b"},{"id":"secret-model"}]})
 async def chat(r):
-    b = await r.json()
+    if locked(r): return web.json_response({"error": "invalid api key"}, status=401)
+    b = await r.json(); SEEN["body"] = b
     if b.get("stream"):
         resp = web.StreamResponse(headers={"Content-Type":"text/event-stream"}); await resp.prepare(r)
         for w in ["Hel","lo"]:
@@ -94,7 +104,7 @@ async def main():
     a.router.add_post("/realms/slatff/protocol/openid-connect/auth/device",device)
     a.router.add_get("/test/jkt",last_token)
     a.router.add_post("/test/revoke",revoke)
-    b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat)
+    b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat); b.router.add_get("/test/seen",seen); b.router.add_get("/test/last-body", lambda r: web.json_response(SEEN.get("body")))
     for app,port in ((a,9001),(b,9002)):
         rn=web.AppRunner(app); await rn.setup(); await web.TCPSite(rn,"127.0.0.1",port).start()
     await asyncio.Event().wait()

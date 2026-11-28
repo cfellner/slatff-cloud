@@ -24,7 +24,7 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 | 9 | Keys are Keychain items, not in the Secure Enclave: bridge local key, bridge DPoP key, agent key | Secure Enclave keys (needs a small native helper); MDM-deployed agent keys |
 | 10 | Database dumps in `backups/` are unencrypted and contain realm signing keys, client secrets, password hashes (file mode 600, not in git) | Keep one, encrypted; delete the rest |
 | 11 | Cloudflare API token in `.env` | Scope it to DNS edit on the one zone |
-| 12 | Ollama can be called directly by any process or container on the Mac, bypassing the gateway | Test "port 11434 not reachable from a second device"; run the model where only the gateway reaches it |
+| 12 | Ollama can be called directly by any process or container on the Mac, bypassing the gateway | Test "port 11434 not reachable from a second device"; run the model where only the gateway reaches it. Experimental (28 Nov 2026): model server with a key in a container without a port, [MODEL-GATEWAY.md](MODEL-GATEWAY.md#locked-model-experimental); run live, closed once Ollama is stopped |
 | 13 | One Docker network: every container reaches Keycloak's internal port, kb-tool and notes-api | Separate networks per tier |
 | 14 | Preview and experimental Keycloak features and an own Java extension in the same realm | Separate realm or instance for experiments |
 | 15 | Audit log is local JSON lines, not tamper-evident, no retention | Ship to append-only storage; hash chain |

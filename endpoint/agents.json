@@ -1,0 +1,14 @@
+{
+  "_comment": "What is expected on a Mac. Each entry matches findings from endpoint/osquery/ai-inventory.sql by kind and a lower-case substring of name, path or detail. keycloak_client names an agent registered for the gateway (model-gateway/policy.json, \"agents\"). status is: registered (acts through Keycloak and the gateway), allowed (known, not governed by the gateway), or blocked (must not be there).",
+  "known": [
+    {"id": "research-agent", "match": {"kind": "process", "contains": "agents/agent.py"},
+     "status": "registered", "keycloak_client": "research-agent"},
+    {"id": "locked model server", "match": {"kind": "listener", "contains": ":11436"},
+     "status": "allowed", "note": "llama-server with a key, native mode (docs/MODEL-GATEWAY.md)"},
+    {"id": "open model server", "match": {"kind": "listener", "contains": ":11434"},
+     "status": "blocked", "note": "Ollama answers without a key, so the gateway can be bypassed"},
+    {"id": "ollama", "match": {"kind": "process", "contains": "ollama"},
+     "status": "allowed", "note": "allowed as a program; its open port is the finding above"},
+    {"id": "ollama app", "match": {"kind": "app", "contains": "ollama.app"}, "status": "allowed"}
+  ]
+}

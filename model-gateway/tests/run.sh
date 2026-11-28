@@ -7,14 +7,36 @@ set -u
 cd "$(dirname "$0")"
 W=$(mktemp -d); cp -r fake.py mint.py dpop.py docs ../gateway.py ../../kb-tool/kb_tool.py "$W"/
 sed 's#http://kb-tool:8080/search#http://127.0.0.1:9003/search#' ../policy.json > "$W/policy.json"; cd "$W"
-python3 fake.py > fake.log 2>&1 & F=$!
+MODEL_KEY=test-model-key python3 fake.py > fake.log 2>&1 & F=$!
 sleep 2
 ISS=http://127.0.0.1:9001/realms/slatff
 OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 GATEWAY_CLIENT_SECRET=test-secret DPOP_REQUIRED_CLIENTS=ide-bridge \
+  UPSTREAM_API_KEY=test-model-key \
   POLICY_FILE=./policy.json AUDIT_FILE=./audit/audit.jsonl python3 gateway.py > gw.log 2>&1 & G=$!
+# Second gateway with a wrong model key, for the locked-model checks.
+OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=wrong-key GATEWAY_PORT=8081 \
+  POLICY_FILE=./policy.json AUDIT_FILE=./audit/audit-wrongkey.jsonl python3 gateway.py > gw2.log 2>&1 & G2=$!
 OIDC_ISSUER=$ISS DOCS_DIR=./docs POLICY_FILE=./policy.json AUDIT_FILE=./audit/kb-tool.jsonl \
   python3 -c "import kb_tool, aiohttp.web as w; a=w.Application(); a.router.add_post('/search', kb_tool.search); w.run_app(a, host='127.0.0.1', port=9003, access_log=None)" > kb.log 2>&1 & K=$!
-trap 'kill $F $G $K 2>/dev/null' EXIT
+# Third gateway for the AI security checks (docs/AI-SECURITY.md): passkey-only model, prompt
+# scanners, pinned model fingerprints, prompt text in the audit log.
+mkdir -p models; printf 'weights-1b' > models/tiny-1b.gguf; printf 'weights-3b' > models/tiny-3b.gguf
+python3 - <<'PY'
+import json, hashlib
+p = json.load(open("policy.json"))
+p["models"]["llama3.2:3b"]["passkey"] = True
+p["models"]["secret-model"] = {"roles": ["ai-user"]}
+p["authentication"] = {"passkey_amr": ["passkey"]}
+p["scanners"] = {"secrets": "block", "personal_data": "redact"}
+json.dump(p, open("policy-sec.json", "w"))
+h = lambda f: hashlib.sha256(open(f, "rb").read()).hexdigest()
+json.dump({"llama3.2:1b": {"file": "tiny-1b.gguf", "sha256": h("models/tiny-1b.gguf")},
+           "llama3.2:3b": {"file": "tiny-3b.gguf", "sha256": h("models/tiny-3b.gguf")}}, open("models.lock.json", "w"))
+PY
+OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8082 \
+  POLICY_FILE=./policy-sec.json AUDIT_FILE=./audit/audit-sec.jsonl AUDIT_LOG_PROMPTS=true \
+  MODEL_LOCK_FILE=./models.lock.json MODEL_DIR=./models MODEL_LOCK_REQUIRED=true python3 gateway.py > gw3.log 2>&1 & G3=$!
+trap 'kill $F $G $G2 $G3 $K 2>/dev/null' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
 sleep 1
 A=$(python3 mint.py alice ai-user); C=$(python3 mint.py carol ai-admin,ai-user); B=$(python3 mint.py bob "")
@@ -115,6 +137,71 @@ curl -s localhost:8080/v1/models -H "Authorization: Bearer $AG" | grep -q 'llama
   && echo "PASS agent sees only its models" || { echo "FAIL agent model list"; fail=1; }
 grep '"act": \["research-agent"\]' audit/audit.jsonl | grep -q '"user": "alice"' \
   && echo "PASS audit names user and agent" || { echo "FAIL audit act"; fail=1; }
+
+echo "--- locked model: only the gateway reaches the model"
+curl -s 127.0.0.1:9002/test/seen | grep -q '"only_key": true' && echo "PASS the model only ever saw the gateway's key, never a user's token" || { echo "FAIL model saw other credentials: $(curl -s 127.0.0.1:9002/test/seen)"; fail=1; }
+M=127.0.0.1:9002/v1
+t 401 "model called directly without the key" $M/chat/completions -d "$P"
+t 401 "model called directly with alice's token" $M/chat/completions -H "Authorization: Bearer $A" -d "$P"
+t 401 "model list called directly without the key" $M/models
+t 200 "model called with the gateway's key" $M/chat/completions -H "Authorization: Bearer test-model-key" -d "$P"
+t 502 "gateway holding a wrong model key" localhost:8081/v1/chat/completions -H "Authorization: Bearer $A" -d "$P"
+grep -q "refused the gateway's key" /tmp/gw_out && echo "PASS wrong model key is reported as a gateway fault, not a user fault" || { echo "FAIL wrong-key message: $(cat /tmp/gw_out)"; fail=1; }
+
+echo "--- AI security: passkey required for a model"
+S=localhost:8082/v1/chat/completions
+P3='{"model":"llama3.2:3b","messages":[{"role":"user","content":"hi"}]}'
+APW=$(AMR="pwd" python3 mint.py alice ai-user); APK=$(AMR="passkey" python3 mint.py alice ai-user)
+t 403 "passkey-only model, token does not say how alice signed in" $S -H "Authorization: Bearer $A" -d "$P3"
+grep -q "requires a passkey" /tmp/gw_out && echo "PASS refusal names the passkey requirement" || { echo "FAIL passkey message: $(cat /tmp/gw_out)"; fail=1; }
+t 403 "passkey-only model, alice signed in with a password" $S -H "Authorization: Bearer $APW" -d "$P3"
+t 200 "passkey-only model, alice signed in with a passkey" $S -H "Authorization: Bearer $APK" -d "$P3"
+t 200 "other model needs no passkey" $S -H "Authorization: Bearer $APW" -d "$P"
+
+echo "--- AI security: prompt scanner"
+AK="AKIA"; AK="${AK}IOSFODNN7EXAMPLE"; PK="-----BEGIN "; PK="${PK}RSA PRIVATE KEY-----"     # split so no secret-like literal is in this file
+body(){ python3 -c 'import json,sys; print(json.dumps({"model":"llama3.2:1b","messages":[{"role":"user","content":sys.argv[1]}]}))' "$1"; }
+lastbody(){ curl -s -H "Authorization: Bearer test-model-key" 127.0.0.1:9002/test/last-body; }
+t 200 "plain prompt passes the scanner" $S -H "Authorization: Bearer $A" -d "$(body 'marker-plain what is 2+2')"
+t 403 "prompt with an access key is blocked" $S -H "Authorization: Bearer $A" -d "$(body "deploy with $AK please")"
+grep -q "aws_access_key" /tmp/gw_out && ! grep -q "$AK" /tmp/gw_out && echo "PASS refusal names the type, not the secret" || { echo "FAIL block message: $(cat /tmp/gw_out)"; fail=1; }
+lastbody | grep -q "marker-plain" && echo "PASS the blocked prompt never reached the model" || { echo "FAIL model received: $(lastbody)"; fail=1; }
+t 403 "prompt with a private key is blocked" $S -H "Authorization: Bearer $A" -d "$(body "$PK abc")"
+t 200 "prompt with personal data is forwarded" $S -H "Authorization: Bearer $A" -d "$(body 'mail alice@example.org, card 4111 1111 1111 1111, iban GB82 WEST 1234 5698 7654 32, order 4111 1111 1111 1112')"
+LB=$(lastbody)
+echo "$LB" | grep -q 'REDACTED:email' && echo "$LB" | grep -q 'REDACTED:payment_card' && echo "$LB" | grep -q 'REDACTED:iban' \
+  && ! echo "$LB" | grep -q -e 'alice@example.org' -e '4111 1111 1111 1111,' -e 'GB82 WEST' \
+  && echo "PASS email, card and IBAN reached the model redacted" || { echo "FAIL redaction: $LB"; fail=1; }
+echo "$LB" | grep -q '4111 1111 1111 1112' && echo "PASS a number that is not a valid card is left alone" || { echo "FAIL invalid card redacted: $LB"; fail=1; }
+t 200 "personal data in a multi-part message" $S -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","messages":[{"role":"user","content":[{"type":"text","text":"write to bob@example.org"}]}]}'
+lastbody | grep -q 'REDACTED:email' && ! lastbody | grep -q 'bob@example.org' && echo "PASS multi-part message redacted" || { echo "FAIL multi-part: $(lastbody)"; fail=1; }
+python3 - "$AK" <<'PY' && echo "PASS audit: finding types and counts, redacted prompt text, no secret" || { echo "FAIL scanner audit"; fail=1; }
+import json, sys
+rows=[json.loads(l) for l in open("audit/audit-sec.jsonl")]
+blocked=[r for r in rows if r.get("findings",{}).get("aws_access_key")]
+red=[r for r in rows if r.get("findings",{}).get("iban")]
+assert blocked and all(r["decision"]=="deny" and "prompt" not in r for r in blocked)
+assert red and red[0]["findings"]=={"email":1,"payment_card":1,"iban":1} and "REDACTED:email" in red[0]["prompt"]
+assert sys.argv[1] not in open("audit/audit-sec.jsonl").read() and "alice@example.org" not in open("audit/audit-sec.jsonl").read()
+PY
+
+echo "--- AI security: model fingerprint"
+python3 - <<'PY' && echo "PASS audit records the fingerprint of the model that answered" || { echo "FAIL fingerprint in audit"; fail=1; }
+import json, hashlib
+want=hashlib.sha256(open("models/tiny-1b.gguf","rb").read()).hexdigest()
+rows=[json.loads(l) for l in open("audit/audit-sec.jsonl")]
+assert any(r.get("model_sha256")==want and r["decision"]=="allow" for r in rows)
+PY
+printf 'x' >> models/tiny-1b.gguf
+t 503 "model file changed: refused" $S -H "Authorization: Bearer $A" -d "$P"
+grep -q "does not match its pinned fingerprint" /tmp/gw_out && echo "PASS refusal names the fingerprint" || { echo "FAIL fingerprint message: $(cat /tmp/gw_out)"; fail=1; }
+printf 'weights-1b' > models/tiny-1b.gguf
+t 200 "model file restored: served again" $S -H "Authorization: Bearer $A" -d "$P"
+mv models/tiny-1b.gguf models/away.gguf
+t 503 "model file missing: refused" $S -H "Authorization: Bearer $A" -d "$P"
+mv models/away.gguf models/tiny-1b.gguf
+t 503 "model without a pinned fingerprint: refused when pins are required" $S -H "Authorization: Bearer $A" -d '{"model":"secret-model","messages":[]}'
+t 200 "first gateway, no pins configured: still serves" $U -H "Authorization: Bearer $A" -d "$P"
 
 echo "--- evidence chain"
 python3 - <<'PY' && echo "PASS gateway and tool audit lines join on correlation ID and token ID" || { echo "FAIL evidence chain"; fail=1; }

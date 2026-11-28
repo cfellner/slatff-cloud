@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Example Santa file-access policy (experimental, docs/ENDPOINT.md). Not run.
+     Two rules that keep AI agents away from secrets even when they run with the user's rights.
+     AuditOnly is true: violations are logged, nothing is blocked, until you set it to false.
+     Replace TEAMID0000:com.example.agent with the signing ID of the agent you run
+     (codesign -dv /path/to/agent shows TeamIdentifier and Identifier). -->
+<plist version="1.0">
+<dict>
+	<key>Version</key>
+	<string>slatff-ai-agents-0.1</string>
+	<key>WatchItems</key>
+	<dict>
+		<key>AgentNoUserSecrets</key>
+		<dict>
+			<key>Paths</key>
+			<array>
+				<dict>
+					<key>Path</key>
+					<string>/Users/*/.ssh</string>
+					<key>IsPrefix</key>
+					<true/>
+				</dict>
+				<dict>
+					<key>Path</key>
+					<string>/Users/*/.aws</string>
+					<key>IsPrefix</key>
+					<true/>
+				</dict>
+			</array>
+			<key>Options</key>
+			<dict>
+				<key>RuleType</key>
+				<string>PathsWithDeniedProcesses</string>
+				<key>AllowReadAccess</key>
+				<false/>
+				<key>AuditOnly</key>
+				<true/>
+				<key>BlockMessage</key>
+				<string>AI agents may not read SSH or cloud credentials on this Mac.</string>
+			</dict>
+			<key>Processes</key>
+			<array>
+				<dict>
+					<key>SigningID</key>
+					<string>TEAMID0000:com.example.agent</string>
+				</dict>
+			</array>
+		</dict>
+		<key>SlatffEnvFile</key>
+		<dict>
+			<key>Paths</key>
+			<array>
+				<dict>
+					<key>Path</key>
+					<string>/Users/*/SLATFF.Cloud/slatff-cloud/.env</string>
+				</dict>
+			</array>
+			<key>Options</key>
+			<dict>
+				<key>RuleType</key>
+				<string>PathsWithDeniedProcesses</string>
+				<key>AllowReadAccess</key>
+				<false/>
+				<key>AuditOnly</key>
+				<true/>
+				<key>BlockMessage</key>
+				<string>This file holds the gateway's model key and client secrets.</string>
+			</dict>
+			<key>Processes</key>
+			<array>
+				<dict>
+					<key>SigningID</key>
+					<string>TEAMID0000:com.example.agent</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+</dict>
+</plist>

@@ -18,7 +18,7 @@ jobs:
         run: python3 -m json.tool keycloak/realm-slatff.json > /dev/null
       - name: bootstrap.sh writes .env
         run: ./scripts/bootstrap.sh example.org && test -f .env
-      - name: Model gateway and delegation tests (fake Keycloak, fake model, kb-tool, 28 checks)
+      - name: Model gateway and delegation tests (fake Keycloak, fake model, kb-tool)
         run: |
           pip install --quiet "aiohttp>=3.9,<4" "PyJWT[crypto]>=2.8,<3"
           bash model-gateway/tests/run.sh

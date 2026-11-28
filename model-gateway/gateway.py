@@ -49,6 +49,15 @@ from aiohttp import ClientSession, ClientTimeout, web
 from jwt import PyJWKClient
 
 UPSTREAM = os.environ.get("UPSTREAM_URL", "http://host.docker.internal:11434/v1").rstrip("/")
+# Locked model (docs/MODEL-GATEWAY.md): a key only the gateway holds. A model server started
+# with the same key refuses every request that does not come through the gateway.
+UPSTREAM_API_KEY = os.environ.get("UPSTREAM_API_KEY", "")
+# Model fingerprints (docs/AI-SECURITY.md): pinned SHA-256 per model name, and where the model
+# files are mounted. Checked only when MODEL_LOCK_REQUIRED=true; then a model is served only if
+# it has a pinned fingerprint and its file matches.
+MODEL_LOCK_FILE = os.environ.get("MODEL_LOCK_FILE", "/config/models.lock.json")
+MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
+MODEL_LOCK_REQUIRED = os.environ.get("MODEL_LOCK_REQUIRED", "false").lower() == "true"
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
 AUDIENCE = os.environ.get("GATEWAY_AUDIENCE", "model-gateway")
 POLICY_FILE = os.environ.get("POLICY_FILE", "/config/policy.json")
@@ -192,6 +201,8 @@ def who(claims):
         "roles": sorted(r for r in roles_of(claims) if not r.startswith("default-roles")),
         "groups": claims.get("groups"),
         "dpop": bool((claims.get("cnf") or {}).get("jkt")),
+        **({"amr": sorted(amr_of(claims))} if amr_of(claims) else {}),
+        **({"acr": claims["acr"]} if claims.get("acr") is not None else {}),
         **({"act": actor_chain(claims)} if claims.get("act") else {}),
     }
 
@@ -245,6 +256,163 @@ def prompt_text(body):
     return "\n".join(parts)
 
 
+def amr_of(claims):
+    """Authentication methods of the sign-in behind this token (OIDC 'amr'), as a set."""
+    a = claims.get("amr")
+    return set(a.split()) if isinstance(a, str) else set(a or [])
+
+
+def passkey_signin(claims, pol):
+    """True if the token says the user signed in with a passkey. Which claim values count is
+    set in policy.json ("authentication"); with nothing configured only amr "passkey" counts."""
+    cfg = pol.get("authentication") or {}
+    if amr_of(claims) & set(cfg.get("passkey_amr", ["passkey"])):
+        return True
+    return claims.get("acr") is not None and str(claims["acr"]) in {str(v) for v in cfg.get("passkey_acr", [])}
+
+
+# --- Prompt scanner (docs/AI-SECURITY.md). Patterns are kept narrow to avoid false alarms.
+def _luhn(s):
+    d = [int(c) for c in s if c.isdigit()]
+    if not 13 <= len(d) <= 19:
+        return False
+    total = sum(d[-1::-2]) + sum(sum(divmod(2 * x, 10)) for x in d[-2::-2])
+    return total % 10 == 0
+
+
+def _iban(s):
+    s = re.sub(r"\s", "", s).upper()
+    if not 15 <= len(s) <= 34:
+        return False
+    n = "".join(str(int(c, 36)) for c in s[4:] + s[:4])
+    return int(n) % 97 == 1
+
+
+SCANNERS = {
+    "secrets": [
+        ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), None),
+        ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), None),
+        ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b"), None),
+        ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), None),
+        ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), None),
+    ],
+    "personal_data": [
+        ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b"), None),
+        ("payment_card", re.compile(r"\b\d(?:[ -]?\d){12,18}\b"), _luhn),
+        ("iban", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b"), _iban),
+    ],
+}
+
+
+def scan_text(text, group):
+    """Findings of one scanner group in a text: list of (type, start, end)."""
+    found = []
+    for kind, rx, valid in SCANNERS.get(group, []):
+        for m in rx.finditer(text):
+            if valid is None or valid(m.group(0)):
+                found.append((kind, m.start(), m.end()))
+    return found
+
+
+def redact_text(text, findings):
+    for kind, a, b in sorted(findings, key=lambda f: f[1], reverse=True):
+        text = text[:a] + f"[REDACTED:{kind}]" + text[b:]
+    return text
+
+
+def map_texts(body, fn):
+    """Apply fn to every prompt text in an OpenAI-style request body, in place."""
+    for m in body.get("messages") or []:
+        c = m.get("content")
+        if isinstance(c, str):
+            m["content"] = fn(c)
+        elif isinstance(c, list):
+            for p in c:
+                if isinstance(p, dict) and isinstance(p.get("text"), str):
+                    p["text"] = fn(p["text"])
+    if isinstance(body.get("prompt"), str):
+        body["prompt"] = fn(body["prompt"])
+
+
+def scan_prompt(body, pol):
+    """Run the scanners switched on in policy.json ("scanners": {group: block|redact|report}).
+    Returns (blocked_types, counts). Redaction changes the body before it goes to the model."""
+    counts, blocked = {}, set()
+    for group, action in (pol.get("scanners") or {}).items():
+        if group not in SCANNERS or action not in ("block", "redact", "report"):
+            log.error("policy: unknown scanner %r or action %r, treated as block", group, action)
+            action = "block"
+
+        def fn(text, group=group, action=action):
+            f = scan_text(text, group)
+            for kind, _, _ in f:
+                counts[kind] = counts.get(kind, 0) + 1
+                if action == "block":
+                    blocked.add(kind)
+            return redact_text(text, f) if action == "redact" else text
+        map_texts(body, fn)
+    return sorted(blocked), counts
+
+
+# --- Model fingerprints
+_lock = {"mtime": None, "data": {}}
+_hashes = {}        # file path -> (size, mtime_ns, sha256)
+
+
+def model_lock():
+    try:
+        m = os.path.getmtime(MODEL_LOCK_FILE)
+        if m != _lock["mtime"]:
+            with open(MODEL_LOCK_FILE) as f:
+                _lock["data"] = json.load(f)
+            _lock["mtime"] = m
+            log.info("model lock loaded: %d pinned models", len(_lock["data"]))
+    except FileNotFoundError:
+        _lock.update(mtime=None, data={})
+    except Exception as e:      # unreadable lock file: keep the last good one
+        log.error("model lock load failed: %s", e)
+    return _lock["data"]
+
+
+def _sha256_file(path):
+    st = os.stat(path)
+    cached = _hashes.get(path)
+    if cached and cached[:2] == (st.st_size, st.st_mtime_ns):
+        return cached[2]
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    _hashes[path] = (st.st_size, st.st_mtime_ns, h.hexdigest())
+    return _hashes[path][2]
+
+
+async def model_fingerprint(model):
+    """(ok, sha256 or None, reason). With MODEL_LOCK_REQUIRED off nothing is checked. With it on,
+    ok is True only when the model has a pinned SHA-256 and its file matches."""
+    if not MODEL_LOCK_REQUIRED:
+        return True, None, None
+    entry = model_lock().get(model)
+    if not entry:
+        return False, None, f"model '{model}' has no pinned fingerprint"
+    path = os.path.join(MODEL_DIR, os.path.basename(str(entry.get("file", ""))))
+    try:
+        actual = await asyncio.to_thread(_sha256_file, path)
+    except OSError:
+        return False, None, f"the file for model '{model}' is missing, so its fingerprint cannot be checked"
+    if actual != str(entry.get("sha256", "")).lower():
+        return False, actual, f"the file for model '{model}' does not match its pinned fingerprint"
+    return True, actual, None
+
+
+def upstream_headers(extra=None):
+    """Headers for the model server. The user's token is never sent upstream."""
+    h = dict(extra or {})
+    if UPSTREAM_API_KEY:
+        h["Authorization"] = f"Bearer {UPSTREAM_API_KEY}"
+    return h
+
+
 def deny(status, message, record):
     record.update(decision="deny", reason=message)
     audit(record)
@@ -256,7 +424,7 @@ def deny(status, message, record):
 async def list_models(request):
     claims, _ = await verify(request)
     pol = policy().get("models", {})
-    async with request.app["http"].get(f"{UPSTREAM}/models") as r:
+    async with request.app["http"].get(f"{UPSTREAM}/models", headers=upstream_headers()) as r:
         upstream = await r.json(content_type=None)
     data = [m for m in upstream.get("data", []) if m.get("id") in pol]
     if claims:
@@ -289,20 +457,39 @@ async def inference(request):
     refused = agent_check(claims, model)
     if refused:
         return deny(*refused, record)
+    if pol["models"][model].get("passkey") and not passkey_signin(claims, pol):
+        how = ", ".join(sorted(amr_of(claims))) or "not stated in the token"
+        return deny(403, f"model '{model}' requires a passkey sign-in (this sign-in: {how})", record)
+    ok, digest, reason = await model_fingerprint(model)
+    if digest:
+        record["model_sha256"] = digest
+    if not ok:
+        return deny(503, reason, record)
     text = prompt_text(body)
     labels = sorted(set(LABEL_RE.findall(text)))
     record.update(labels=labels, prompt_chars=len(text), messages=len(body.get("messages") or []))
-    if LOG_PROMPTS:
-        record["prompt"] = text
     for label in labels:
         if not allows(pol.get("labels", {}).get(label), roles):
             return deny(403, f"the prompt contains {label} content, which user "
                              f"'{record['user']}' is not entitled to", record)
+    blocked, findings = scan_prompt(body, pol)       # may redact the body
+    if findings:
+        record["findings"] = findings                # types and counts only, never the text
+    if blocked:
+        return deny(403, "the prompt contains a secret (" + ", ".join(blocked) + "); it was not "
+                         "sent to the model", record)
+    if LOG_PROMPTS:
+        record["prompt"] = prompt_text(body)         # after redaction
 
     # Allowed: forward to the model runtime, streaming the answer back unchanged.
-    headers = {"Content-Type": "application/json"}
+    headers = upstream_headers({"Content-Type": "application/json"})
     upstream = await request.app["http"].post(f"{UPSTREAM}{request.path[len('/v1'):]}",
                                               data=json.dumps(body), headers=headers)
+    if upstream.status in (401, 403):
+        # The model server refused the gateway itself (missing or wrong UPSTREAM_API_KEY).
+        # Do not pass that on as if the user's token were the problem.
+        upstream.release()
+        return deny(502, "the model server refused the gateway's key", record)
     resp = web.StreamResponse(status=upstream.status, headers={
         "Content-Type": upstream.headers.get("Content-Type", "application/json")})
     await resp.prepare(request)
@@ -412,7 +599,7 @@ def main():
     for p in ("/v1/chat/completions", "/v1/completions", "/v1/embeddings"):
         app.router.add_post(p, inference)
     app.router.add_post("/v1/tools/{name}", tool_call)
-    web.run_app(app, host="0.0.0.0", port=8080, access_log=None)
+    web.run_app(app, host="0.0.0.0", port=int(os.environ.get("GATEWAY_PORT", "8080")), access_log=None)
 
 
 if __name__ == "__main__":

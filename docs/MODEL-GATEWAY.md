@@ -34,13 +34,89 @@ bash model-gateway/tests/run.sh   # offline, fake Keycloak and model, 28 checks,
 Live result, 23 Nov 2026: permitted request 200; BOARD-ONLY for ai-user 403; model outside
 policy 403; no token 401. Audit shows real users (carol, alice).
 
+## Locked model (experimental)
+
+Status: branch `experimental/ai-security`. Container mode run live 28 Nov 2026, all checks
+passed ([TESTING.md](TESTING.md#model-gateway)). Since then the model server loads a named file
+that a separate step downloads, so the gateway can check its fingerprint: that version has not
+run live. Native mode not run. Ollama must be stopped separately, or its open port remains.
+
+Ollama answers any process on the machine, so the gateway can be bypassed. A model server that
+requires a key closes that: the gateway holds the key, nobody else does.
+
+Run `bash scripts/mac-locked-model.sh`. It creates the key, starts the model server,
+points the gateway at it and tests both paths. `revert` as argument undoes it.
+
+| Mode | Model server | Reachable from |
+|---|---|---|
+| container (default) | llama.cpp in Docker (`--profile llama-container`), CPU only | The Docker network only; no port on the Mac |
+| native (`LOCKED_MODEL_MODE=native`) | `llama-server` on the Mac, with GPU | The Mac itself, port 11436 (11435 is the IDE bridge) |
+
+In both modes the model server refuses requests without the key. The script uses one model,
+`llama3.2:1b`; the 3b model of the agent demo is not available while the lock is on.
+
+| Case | Result |
+|---|---|
+| Call to the model without the key, or with a user's token | 401 from the model server |
+| Call through the gateway | Gateway adds the key after its own checks; the user's token is never sent to the model |
+| Gateway holds a wrong key | 502 "the model server refused the gateway's key", audited |
+
+The `--alias` must match a model name in `policy.json`. The key is a shared secret in `.env`
+and in the model server's start command: it stops other processes, not an administrator of
+the machine.
+
+## Model fingerprint (experimental)
+
+With `MODEL_LOCK_REQUIRED=true` the gateway serves a model only if its file matches the SHA-256
+pinned in `model-gateway/models.lock.json`. The fingerprint goes into the audit line.
+
+| Case | Result |
+|---|---|
+| File matches | Served; audit has `model_sha256` |
+| File changed or missing | 503, "does not match its pinned fingerprint" or "is missing" |
+| Model has no pinned fingerprint | 503 |
+
+Works in the container mode of the locked model, where the gateway can read the model file
+(`scripts/mac-locked-model.sh` turns it on). Not with Ollama or native mode. The pinned value
+for Llama 3.2 1B was read from the model's Hugging Face page on 28 Nov 2026; the first live
+run confirms or refutes it. A fingerprint proves the file is the one that was pinned, not that
+the model is safe.
+
+## Prompt scanner (experimental)
+
+Off unless `policy.json` has a `scanners` entry:
+
+```json
+"scanners": {"secrets": "block", "personal_data": "redact"}
+```
+
+| Group | Finds | Actions |
+|---|---|---|
+| `secrets` | Private key blocks, AWS access keys, GitHub and Slack tokens, JWTs | `block`: 403, nothing sent to the model |
+| `personal_data` | Email addresses, payment card numbers (Luhn check), IBANs (checksum) | `redact`: replaced by `[REDACTED:type]` before the model sees it |
+
+`report` only records. The audit line gets `findings` with types and counts, never the text.
+Pattern matching only: it misses secrets without a known shape and does not detect prompt
+injection. Input only; model output is not scanned. Tool calls are not scanned.
+
+## Passkey required for a model (experimental)
+
+```json
+"models": {"llama3.2:3b": {"roles": ["ai-user"], "passkey": true}},
+"authentication": {"passkey_amr": ["passkey"]}
+```
+
+The gateway reads the token's `amr` claim (and `acr` if `passkey_acr` is set) and refuses the
+model with 403 unless the sign-in counts as a passkey. Every audit line now shows `amr` and
+`acr` when the token has them. Keycloak side: `scripts/kc-apply-passkey-amr.sh` adds the `amr`
+mapper. Open: whether Keycloak tells a passkey from a password when both sit in the same
+sign-in step, and whether the claim survives the token exchange for an agent. Not run live.
+
 ## Limits
 
 - Ollama on the host accepts any request from the same machine, including containers via
   `host.docker.internal:11434`. The gateway protects the path users take, not the host.
-  Decision 23 Nov 2026: out of scope for the PoC. Options to close it: Docker network
-  isolation; a model server that requires a key only the gateway has (for example llama.cpp
-  server); the model on its own host with a firewall.
+  To close it, use a model server with a key: see Locked model above (experimental).
 - Labels are text markers. Unlabelled content is not checked.
 - Role changes apply with the next token (5 min default), not instantly.
 - Trusts Keycloak signing keys fetched over HTTPS.

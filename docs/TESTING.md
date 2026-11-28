@@ -46,6 +46,18 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Live: BOARD-ONLY for ai-user, model outside policy, no token: all refused (23 Nov 2026)
 - [x] Open WebUI through the gateway; carol and alice in the audit by name (23 Nov 2026)
 - [x] Known gap confirmed: Ollama reachable directly from a container (23 Nov 2026)
+- [x] Offline gateway: 7 locked-model checks (model refuses calls without the key and with a user's token; the model never sees a user's token; wrong gateway key gives 502) (28 Nov 2026, branch `experimental/ai-security`)
+- [x] Locked model live, container mode (`mac-locked-model.sh`): model server refuses calls without the key and with a wrong key, has no port on the Mac; real chat through the gateway answered (158 ms, CPU); policy and missing-token refusals unchanged (28 Nov 2026, llama.cpp `server` image, Llama 3.2 1B Q4_K_M, branch `experimental/ai-security`)
+- [ ] Locked model: Ollama stopped, so no unlocked model server is left on the Mac
+- [x] Offline gateway: 23 AI security checks (passkey-only model with no, password and passkey sign-in; scanner blocks an access key and a private key, redacts email, card and IBAN, leaves an invalid card number, multi-part messages, audit without the secret; model fingerprint match, changed, restored, missing, unpinned) (28 Nov 2026, branch `experimental/ai-security`)
+- [x] Offline endpoint: 8 checks of `endpoint/compare.py` and the osquery query syntax (28 Nov 2026)
+- [ ] Model fingerprint live: `mac-locked-model.sh` step 7 shows the pinned SHA-256 (the model server now loads a named file, so the 28 Nov live run has to be repeated)
+- [ ] Prompt scanner live: `scanners` in policy.json, a prompt with a test key refused in Open WebUI
+- [ ] Passkey requirement live: `kc-apply-passkey-amr.sh`; audit shows different `amr` for passkey and password; passkey-only model refused after a password sign-in
+- [ ] osquery query on a Mac; `compare.py` on its output
+- [ ] Santa: block rule and file-access policy on a Mac
+- [ ] `mac-garak.sh`: image builds, garak runs through the gateway, report saved
+- [ ] Locked model, native mode (`LOCKED_MODEL_MODE=native`, GPU)
 
 ## Knowledge demo
 

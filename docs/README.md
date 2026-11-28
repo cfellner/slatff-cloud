@@ -11,6 +11,8 @@ Read in this order.
 | [STANDARDS.md](STANDARDS.md) | Goal, standards and their status |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | Parts and how a request flows |
 | [AI-ACCESS.md](AI-ACCESS.md) | Why Keycloak decides AI access |
+| [ENDPOINT.md](ENDPOINT.md) | Experimental: find AI tools on a Mac with osquery, limit them with Santa |
+| [AI-SECURITY.md](AI-SECURITY.md) | Experimental: the seven layers of AI security, what is covered here, open-source projects for the rest |
 | [NETWORK.md](NETWORK.md) | Host names, DNS, certificates |
 | [LOCAL.md](LOCAL.md) | Local mode: one machine, no domain, own certificate |
 
