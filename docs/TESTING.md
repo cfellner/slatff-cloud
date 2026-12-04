@@ -154,6 +154,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] files-users admitted, others refused; group mirrored
 - [ ] Break-glass `ncadmin`
 - [ ] App password in Apple clients; Keycloak token on WebDAV
+- [ ] [Cirruscope](https://cirruscope.app) (third-party Mac app around the Nextcloud web interface) against the files host: Keycloak sign-in with password and with passkey, sign-out, server address pre-set by a configuration profile
 
 ## Meetings
 
