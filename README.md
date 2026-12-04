@@ -6,6 +6,8 @@ who may use which model; a gateway enforces it at the model and logs every decis
 Proof of concept (PoC) by Christoph Fellner. It shows that these standards work together,
 tested on one Mac. Not for production.
 
+Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
+
 ## What it solves
 
 Organisations want AI, but who may use which model and which data is usually decided by the

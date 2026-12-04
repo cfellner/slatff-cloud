@@ -7,6 +7,7 @@ Read in this order.
 | Page | What it covers |
 |---|---|
 | [../README.md](../README.md) | What SLATFF.Cloud is, status, requirements |
+| [AUDIENCES.md](AUDIENCES.md) | Who this is for: what each kind of reader can take from it, and what it does not answer |
 | [GUIDE.md](GUIDE.md) | Setup steps 1 to 10, troubleshooting |
 | [STANDARDS.md](STANDARDS.md) | Goal, standards and their status |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | Parts and how a request flows |
