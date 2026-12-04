@@ -80,6 +80,8 @@ re-check the permission at the exchange, and the gateway does not check sessions
 
 ## Limits
 
+- The demo agent runs as a script with the user's rights. Experimental containment:
+  [AGENT-SANDBOX.md](AGENT-SANDBOX.md) (branch `experimental/ai-security`).
 - Keycloak preview features: not for production.
 - One hop. An agent cannot hand the work to a second agent for the same user with a nested
   `act` (A, then B). Keycloak nests `act` only when the actor token itself carries one, and a

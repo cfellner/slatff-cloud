@@ -1,5 +1,7 @@
 # SLATFF.Cloud
 
+> Branch `experimental/ai-security`: work in progress on top of `main`. One control per AI security layer, see [docs/AI-SECURITY.md](docs/AI-SECURITY.md). Only ticked boxes in [docs/TESTING.md](docs/TESTING.md) have run live.
+
 Self-hosted identity in front of AI, files and meetings for a small business. Keycloak decides
 who may use which model; a gateway enforces it at the model and logs every decision.
 

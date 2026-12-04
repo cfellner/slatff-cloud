@@ -17,6 +17,7 @@ infrastructure, interactions). Threat list to map against:
 | Models | Is this the model we approved, unmodified? | Pinned SHA-256, checked by the gateway before serving ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#model-fingerprint-experimental)) | Run live 28 Nov 2026 (container mode) | [OpenSSF Model Signing](https://github.com/sigstore/model-transparency) for signatures |
 | Prompts | Is the input a leak? | Scanner: block secrets, redact personal data ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#prompt-scanner-experimental)) | Run live 28 Nov 2026 by script. Patterns only, no injection detection | [LlamaFirewall](https://github.com/meta-llama/PurpleLlama/tree/main/LlamaFirewall), [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails), [LLM Guard](https://github.com/protectai/llm-guard) |
 | Agents | Which agents exist on the device, and which may run? | osquery query, comparison with agents registered in Keycloak, Santa examples ([ENDPOINT.md](ENDPOINT.md)) | Offline test of the comparison. Not run on a Mac | [osquery](https://osquery.io), [Santa](https://github.com/northpolesec/santa), [agentgateway](https://agentgateway.dev) |
+| Agents | What can an agent reach besides the gateway? | Agent in its own container on a closed network; front door lets it use the token endpoint and the gateway only ([AGENT-SANDBOX.md](AGENT-SANDBOX.md)) | Offline tests. Not run live | [gVisor](https://gvisor.dev), [Kata Containers](https://katacontainers.io) for a stronger boundary |
 | Assurance | Has anyone attacked it on purpose? | `scripts/mac-garak.sh`: garak through the gateway with a real token | Written, not run | [garak](https://github.com/NVIDIA/garak), [PyRIT](https://github.com/Azure/PyRIT), [promptfoo](https://github.com/promptfoo/promptfoo) |
 | Data and retrieval | Does the AI only see what this user may see? | Knowledge bases by Keycloak group; tool token exchanged per call; text labels ([KNOWLEDGE-DEMO.md](KNOWLEDGE-DEMO.md), [DELEGATION.md](DELEGATION.md)) | Delegation live; knowledge demo not run | [OpenFGA](https://openfga.dev) for per-document permissions, [Presidio](https://github.com/microsoft/presidio) for personal data |
 | Interactions | Is there a record of each decision? | Gateway and tool audit lines joined by correlation ID; now with sign-in method, model fingerprint and scanner findings | Live; model fingerprint and scanner findings seen live 28 Nov 2026, sign-in method offline only | [OpenTelemetry](https://opentelemetry.io) |
@@ -34,9 +35,10 @@ not on the running stack. Only ticked boxes in [TESTING.md](TESTING.md) count as
 
 ## Teams and runtime separation
 
-- Runtime separation is next on this branch: the agent in its own container, with a network
-  that reaches Keycloak and the gateway and nothing else. Today the demo agent runs as a script
-  with the user's rights, so every control here is a check at the gateway, not containment.
+- Runtime separation: [AGENT-SANDBOX.md](AGENT-SANDBOX.md) puts the demo agent in its own
+  container, on a network that reaches Keycloak's token endpoint and the gateway and nothing
+  else. Built and tested offline, not run live. Without it the demo agent is a script with the
+  user's rights, and every control here is a check at the gateway, not containment.
 - Teams (workspaces) are out of scope. This PoC is one organisation with one identity provider;
   its subject is who asked and which agent acted for them. If a team dimension is ever needed,
   Keycloak groups are the hook: the token carries them and the gateway already reads them.

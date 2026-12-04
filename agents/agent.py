@@ -27,11 +27,16 @@ Environment (set by scripts/mac-step10-agents.sh):
   SWITCH_CMD      command for the kill switch, called with permission-off|permission-on|session-off <user>
   AGENT_KEY_STORE keychain (macOS default) | file | memory
   AGENT_BROWSER   open (default) | none (tests: follow the sign-in redirect without a browser)
+  USER_TOKEN      stdin = read the user's token from standard input instead of signing in here.
+                  Used when the agent runs in its own container (docs/AGENT-SANDBOX.md): the
+                  sign-in happens outside, the agent gets the access token only.
 Usage:
   python3 agent.py jwks          public key set to register at Keycloak (creates the key once)
   python3 agent.py demo          sign in, act for the user, refusal checks
   python3 agent.py kill-switch   demo, then stop the agent two ways
   python3 agent.py demo-denied   for a user without role ai-user (gateway refuses)
+  python3 agent.py sign-in       sign in only and write the user's access token to a pipe
+                                 (refuses a terminal):  agent.py sign-in | <agent with USER_TOKEN=stdin> demo
 """
 import base64
 import hashlib
@@ -239,7 +244,8 @@ def agent_auth(k=None):
 
 
 # --- user sign-in: authorization code + PKCE, loopback redirect (RFC 8252) -------------------
-def sign_in():
+def sign_in(out=None):
+    out = out or sys.stdout
     verifier = secrets.token_urlsafe(48)
     state = secrets.token_urlsafe(16)
     got = {}
@@ -266,7 +272,7 @@ def sign_in():
         urllib.request.urlopen(url, timeout=30).read()
     else:
         print(f"\nSign in in the browser (opening it now). Keycloak will ask:\n"
-              f"  \"Allow {AGENT} to act on your behalf?\"  Answer Yes.\n\n{url}\n")
+              f"  \"Allow {AGENT} to act on your behalf?\"  Answer Yes.\n\n{url}\n", file=out)
         webbrowser.open(url)
     deadline = time.time() + 300
     while "code" not in got and "error" not in got and time.time() < deadline:
@@ -310,7 +316,15 @@ def switch(*args):
 # --- the demo -------------------------------------------------------------------------------
 def demo(denied=False, kill=False):
     print(f"Issuer {ISSUER}\nGateway {GATEWAY}\nAgent {AGENT} (key: {_store.kind})")
-    login = sign_in()
+    if E("USER_TOKEN") == "stdin":
+        try:
+            login = json.loads(sys.stdin.read())
+            assert login.get("access_token")
+        except (ValueError, AssertionError, AttributeError):
+            sys.exit("USER_TOKEN=stdin: no user token on standard input (agent.py sign-in | ... demo)")
+        print("user token received from outside (the sign-in did not happen in this process)")
+    else:
+        login = sign_in()
     user, refresh = login["access_token"], login.get("refresh_token")
     u = claims(user)
     may = u.get("may_act") or {}
@@ -414,10 +428,20 @@ def main():
     if cmd == "jwks":
         print(json.dumps({"keys": [public_jwk(agent_key())]}))
         return
+    if cmd == "sign-in":
+        if sys.stdout.isatty():
+            sys.exit("sign-in writes a token: pipe it into the agent, do not print it to a terminal")
+        if not ISSUER:
+            sys.exit("ISSUER must be set")
+        t = sign_in(out=sys.stderr)
+        sys.stdout.write(json.dumps({"access_token": t["access_token"]}))   # no refresh token for the agent
+        return
     if cmd not in ("demo", "demo-denied", "kill-switch"):
         sys.exit(__doc__)
     if not ISSUER or not GATEWAY:
         sys.exit("ISSUER and GATEWAY must be set")
+    if cmd == "kill-switch" and E("USER_TOKEN") == "stdin":
+        sys.exit("kill-switch needs the sign-in in this process (refresh token and SWITCH_CMD); use demo")
     demo(denied=cmd == "demo-denied", kill=cmd == "kill-switch")
     print(f"\n{'All checks passed.' if not fails else f'{fails} check(s) failed.'}")
     sys.exit(1 if fails else 0)

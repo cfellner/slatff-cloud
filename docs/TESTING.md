@@ -59,6 +59,12 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] Santa: block rule and file-access policy on a Mac
 - [ ] `mac-garak.sh`: image builds, garak runs through the gateway, report saved
 - [ ] Locked model, native mode (`LOCKED_MODEL_MODE=native`, GPU)
+- [x] Offline agent network: 24 checks of the Caddy rules (`agents/tests/caddy-rules.sh`: discovery, token endpoint and gateway let through for the agent range; sign-in page, signing keys, admin console, other realm, chat workspace, other gateway paths, meetings, files refused; all let through for other addresses) (28 Nov 2026, Caddy 2.10.2 without the Cloudflare module, branch `experimental/ai-security`)
+- [x] Offline agent hand-over: sign-in outside writes the access token only; the agent runs the 20 demo checks with it; no token or kill-switch mode stops it (28 Nov 2026, `agents/tests/run.sh`)
+- [ ] Cryptography check (`mac-crypto-check.sh`): hybrid key exchange at Caddy yes or no; realm keys listed
+- [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
+- [ ] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, read-only; no internet; no other container; Ollama's port on the Mac out of reach; front door paths allowed and refused; chat workspace still answers from the Mac
+- [ ] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container, sign-in on the Mac, demo passes, audit names user and agent
 
 ## Knowledge demo
 

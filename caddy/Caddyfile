@@ -10,10 +10,24 @@
 (local) {
 	tls /certs/tls.crt /certs/tls.key
 }
+# Experimental (docs/AGENT-SANDBOX.md): requests from the agent's network. Each site lets that
+# network use the paths named there and refuses the rest. Without docker-compose.agent.yml no
+# request comes from this range.
+(agent_refuse) {
+	handle {args[0]} {
+		respond "Not available from the agent network." 403
+	}
+}
 
 # Identity
 {$ID_HOST} {
 	import {$TLS_MODE:cloudflare}
+	# The agent network gets discovery and the token endpoint, nothing else.
+	@agent_other {
+		remote_ip {$AGENT_SUBNET:10.77.10.0/24}
+		not path /realms/slatff/.well-known/openid-configuration /realms/slatff/protocol/openid-connect/token
+	}
+	import agent_refuse @agent_other
 	# Requests that arrive through the Cloudflare tunnel carry Cf-Connecting-Ip.
 	# The Keycloak admin console, admin API and the master realm (admin sign-in) stay on the
 	# local network only.
@@ -36,6 +50,12 @@
 # AI workspace
 {$AI_HOST} {
 	import {$TLS_MODE:cloudflare}
+	# The agent network gets the model gateway, not the chat workspace.
+	@agent_other {
+		remote_ip {$AGENT_SUBNET:10.77.10.0/24}
+		not path /gateway/v1/models /gateway/v1/chat/completions
+	}
+	import agent_refuse @agent_other
 	# Model gateway for the IDE bridge (docs/IDE-BRIDGE.md): two paths only.
 	@gateway path /gateway/v1/models /gateway/v1/chat/completions
 	handle @gateway {
@@ -48,6 +68,8 @@
 # Meetings (only answers when the "meet" profile is running)
 {$MEET_HOST} {
 	import {$TLS_MODE:cloudflare}
+	@agent_other remote_ip {$AGENT_SUBNET:10.77.10.0/24}
+	import agent_refuse @agent_other
 	handle /oidc/* {
 		reverse_proxy jitsi-adapter:9000
 	}
@@ -59,6 +81,8 @@
 # Files, calendar and contacts (only answers when the "files" profile is running)
 {$FILES_HOST} {
 	import {$TLS_MODE:cloudflare}
+	@agent_other remote_ip {$AGENT_SUBNET:10.77.10.0/24}
+	import agent_refuse @agent_other
 	header Strict-Transport-Security "max-age=15552000; includeSubDomains"
 	redir /.well-known/carddav /remote.php/dav/ 301
 	redir /.well-known/caldav /remote.php/dav/ 301

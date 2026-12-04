@@ -15,6 +15,11 @@ from aiohttp import web
 from jwt import PyJWKClient
 
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
+# Token signature algorithms accepted from Keycloak. Asymmetric only. Several are listed so the
+# realm can move to another algorithm without a code change (docs/THREATS.md, cryptography).
+TOKEN_ALGS = [a.strip() for a in os.environ.get("TOKEN_ALGS", "RS256,PS256,ES256,ES384,ES512").split(",")
+              if a.strip() in ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512")]
+
 JWKS_URL = os.environ.get("JWKS_URL") or f"{ISSUER}/protocol/openid-connect/certs"
 AUDIENCE = os.environ.get("API_AUDIENCE", "notes-api")
 SCOPE = os.environ.get("API_SCOPE", "notes.read")
@@ -47,7 +52,7 @@ async def notes(request):
     token = auth[7:] if auth.startswith("Bearer ") else ""
     try:
         key = await asyncio.to_thread(jwks.get_signing_key_from_jwt, token)
-        c = jwt.decode(token, key.key, algorithms=["RS256", "PS256", "ES256"], audience=AUDIENCE,
+        c = jwt.decode(token, key.key, algorithms=TOKEN_ALGS, audience=AUDIENCE,
                        issuer=ISSUER, leeway=30, options={"require": ["exp", "iat", "iss", "sub"]})
     except Exception as e:
         record.update(decision="deny", reason=f"token rejected ({type(e).__name__})")

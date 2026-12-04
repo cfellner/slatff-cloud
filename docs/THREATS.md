@@ -36,6 +36,47 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 | 21 | Step 11: the University of Oslo Keycloak extension (GPL, third party) runs inside Keycloak; Weblogin SSO is built locally | Verified download (checksum, signature, signer key); review release notes before upgrading |
 | 22 | Step 11: Platform SSO registration without a registration token; device identifiers in attestation | Registration token or serial check for production |
 
+## Cryptography (added 3 Dec 2026)
+
+On 2 Dec 2026 NSA, CISA and ONCD said that AI companies had disclosed discoveries affecting some
+cryptography in use, called it no immediate and widespread threat, and advised moving to
+post-quantum cryptography (joint statement of 2 Dec 2026, published on cisa.gov). No break of
+RSA or elliptic curves has been published. What this PoC uses:
+
+| Where | Algorithm | Kind | What can be done here |
+|---|---|---|---|
+| TLS key exchange at Caddy | Hybrid X25519MLKEM768 if Caddy and the client both offer it | Post-quantum hybrid | Check with `scripts/mac-crypto-check.sh`. Not checked live yet |
+| TLS certificate | Let's Encrypt, or RSA 2048 in local mode | Classical | Waits on public CAs and browsers |
+| Keycloak tokens | RS256, RSA 2048 | Classical | `scripts/kc-rotate-keys.sh` changes key or algorithm (larger RSA, ES384, ES512). Not run yet. Keycloak 26.8 cannot sign with ML-DSA; see below |
+| Agent key | RSA 2048, RS256 | Classical | New key: delete the stored key, run step 10 again |
+| Passkeys, DPoP | P-256, ES256 | Classical, and a 256-bit curve | Passkeys: set by devices and browsers (WebAuthn). DPoP key of the IDE bridge: could move to P-384, not done |
+| Model fingerprint | SHA-256 | Hash | Not part of this warning |
+
+- Recorded traffic that is decrypted later is the part a deployment can address today: the key
+  exchange. Signatures can only be forged once an attack exists, and then every OpenID Connect
+  deployment has the same problem.
+- The gateway and the tools accept RS256, PS256, ES256, ES384 and ES512 (`TOKEN_ALGS`), so the
+  realm can change algorithm without a code change.
+- 256-bit curves (P-256, Ed25519) are the weakest point by the published reading of the US
+  guidance, which names RSA 3072 and P-384 as stopgaps. So the realm key stays RSA and is not
+  moved to ES256 or EdDSA. Passkeys and DPoP here use P-256.
+- An ML-DSA signature is over 3 KB, so a token grows past 4 KB. Header size limits at Caddy,
+  Open WebUI and the gateway are untested with tokens of that size.
+- Changing to another classical algorithm is not a fix. It is practice for the day a
+  post-quantum signature is available in Keycloak and in the token libraries.
+
+Keycloak upstream (checked 3 Dec 2026):
+
+| Topic | Where | State |
+|---|---|---|
+| Overall plan | [keycloak#43690](https://github.com/keycloak/keycloak/issues/43690) | Open |
+| ML-DSA for tokens | [RFC 9964](https://www.rfc-editor.org/info/rfc9964) names the algorithms | Not in 26.8.2. Reported as partly merged on the development branch ([Phase Two, 3 Dec 2026](https://phasetwo.io/blog/keycloak-post-quantum-nsa-advisory/)); not verified here |
+| Passkeys with ML-DSA | [keycloak#50084](https://github.com/keycloak/keycloak/issues/50084) | Open. Waits on browsers and authenticators |
+| Hybrid key exchange in Keycloak's own TLS | [JEP 527](https://openjdk.org/jeps/527), [RFC 10024](https://www.rfc-editor.org/info/rfc10024) | Comes from the JDK. Here Caddy ends TLS; Keycloak speaks plain HTTP inside the Docker network |
+
+Possible experiment: a Keycloak nightly with the ML-DSA key provider in a separate test realm,
+once token signing is merged. The gateway's token library (PyJWT) would need ML-DSA too; not checked.
+
 ## Checked and fine
 
 - Git history: no private keys, tokens, secrets, LAN addresses or real host names.

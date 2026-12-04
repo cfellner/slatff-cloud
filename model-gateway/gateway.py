@@ -59,6 +59,11 @@ MODEL_LOCK_FILE = os.environ.get("MODEL_LOCK_FILE", "/config/models.lock.json")
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 MODEL_LOCK_REQUIRED = os.environ.get("MODEL_LOCK_REQUIRED", "false").lower() == "true"
 ISSUER = os.environ["OIDC_ISSUER"].rstrip("/")
+# Token signature algorithms accepted from Keycloak. Asymmetric only. Several are listed so the
+# realm can move to another algorithm without a code change (docs/THREATS.md, cryptography).
+TOKEN_ALGS = [a.strip() for a in os.environ.get("TOKEN_ALGS", "RS256,PS256,ES256,ES384,ES512").split(",")
+              if a.strip() in ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512")]
+
 AUDIENCE = os.environ.get("GATEWAY_AUDIENCE", "model-gateway")
 POLICY_FILE = os.environ.get("POLICY_FILE", "/config/policy.json")
 AUDIT_FILE = os.environ.get("AUDIT_FILE", "/audit/audit.jsonl")
@@ -173,7 +178,7 @@ async def verify(request):
     try:
         key = await asyncio.to_thread(jwks.get_signing_key_from_jwt, token)
         claims = jwt.decode(
-            token, key.key, algorithms=["RS256", "PS256", "ES256"],
+            token, key.key, algorithms=TOKEN_ALGS,
             audience=AUDIENCE, issuer=ISSUER, leeway=30,
             options={"require": ["exp", "iat", "iss", "sub"]},
         )
