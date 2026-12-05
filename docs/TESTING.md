@@ -75,7 +75,8 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] After the change to P-384: IDE bridge and Platform SSO still work; rollback path of `mac-cert-key.sh` (not exercised)
 - [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
 - [x] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, no new privileges, read-only; no internet; no other container by name; discovery and token endpoint allowed; nine paths refused with 403; chat workspace and Keycloak still answer from the Mac. 24 of 25 passed; the one failure was a wrong expectation in the check (the model list needs no token), corrected afterwards (5 Dec 2026 12:10, Docker Desktop, branch `experimental/ai-security`)
-- [ ] Agent container: check run again with the corrected script (25 of 25); Ollama's port on the Mac tried by address, not only by name
+- [x] Agent container: check run again with the corrected script, all 28 lines passed, including "asks for a token before it answers a prompt" (401) (5 Dec 2026 13:04, branch `experimental/ai-security`)
+- [ ] Agent container: Ollama's port on the Mac tried by address, not only by name
 - [ ] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container, sign-in on the Mac, demo passes, audit names user and agent
 
 ## Knowledge demo
