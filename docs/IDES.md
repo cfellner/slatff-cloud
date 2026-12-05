@@ -1,6 +1,6 @@
 # IDEs: support matrix (plan)
 
-The backend does not depend on OS or IDE. Client side: [IDE-BRIDGE.md](IDE-BRIDGE.md).
+The backend does not depend on the operating system or the integrated development environment (IDE). Client side: [IDE-BRIDGE.md](IDE-BRIDGE.md).
 
 | IDE | Connection | Status |
 |---|---|---|

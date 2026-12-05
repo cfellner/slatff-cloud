@@ -1,7 +1,8 @@
 # Apple end to end (step 11)
 
 One Keycloak account from Apple Business to the Mac login window to the AI gateway.
-Status: built, not run yet. See [TESTING.md](TESTING.md).
+Status: built, not run yet. See [TESTING.md](TESTING.md). Short forms (SSF, CAEP, RISC):
+[GLOSSARY.md](GLOSSARY.md).
 
 ```
 Apple Business / Apple School Manager
