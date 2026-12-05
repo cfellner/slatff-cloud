@@ -1,6 +1,7 @@
 # Platform SSO for Mac with Keycloak
 
-Mac sign-in (macOS 27: also FileVault unlock, lock screen, login window) through your Keycloak.
+Platform Single Sign-on (Platform SSO): Mac sign-in (macOS 27: also FileVault unlock, lock
+screen, login window) through your Keycloak.
 Status: scripts and profiles built (step 11); not run against a Mac yet.
 
 ## Components

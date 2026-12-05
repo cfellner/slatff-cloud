@@ -8,7 +8,11 @@ who may use which model; a gateway enforces it at the model and logs every decis
 Proof of concept (PoC) by Christoph Fellner. It shows that these standards work together,
 tested on one Mac. Not for production.
 
+Ideas, design decisions and testing: Christoph Fellner. Code, scripts and documentation: written
+with an AI assistant. Details: [docs/PROVENANCE.md](docs/PROVENANCE.md#how-it-was-made).
+
 Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
+Short forms explained: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ## What it solves
 
@@ -75,12 +79,12 @@ Keycloak  Open WebUI   Nextcloud    Jitsi        (Nextcloud, Jitsi optional)
 | Open WebUI + Ollama | Chat, local model, sign-in only through Keycloak | Live 23 Nov 2026 |
 | Model gateway | Checks each user's token at the model; model and label policy; audit log | Live 23 Nov 2026 ([docs](docs/MODEL-GATEWAY.md)) |
 | Delegation | Tool calls with a token exchanged for that tool only (RFC 8693) | Live 25 Nov 2026 ([docs](docs/DELEGATION.md)) |
-| IDE bridge | IDEs use the gateway as the signed-in user | Xcode live 25 Nov 2026; Windows/Linux IDEs: [testers wanted](docs/IDES.md#testers-wanted) ([docs](docs/IDE-BRIDGE.md)) |
+| IDE bridge | Integrated development environments (IDEs) use the gateway as the signed-in user | Xcode live 25 Nov 2026; Windows/Linux IDEs: [testers wanted](docs/IDES.md#testers-wanted) ([docs](docs/IDE-BRIDGE.md)) |
 | Knowledge demo | Same assistant, different answers by group | Not run yet ([docs](docs/KNOWLEDGE-DEMO.md)) |
 | Nextcloud (`--profile files`) | Files, calendars, contacts | Not run yet ([docs](docs/FILES.md)) |
 | Jitsi (`--profile meet`) | Meetings | Experimental ([docs](docs/MEET.md)) |
 | Cloudflare tunnel (`--profile tunnel`) | Remote access | Not run yet ([docs](docs/REMOTE-ACCESS.md)) |
-| App-to-app (ID-JAG) | App A gets app B access for the user; the IdP decides (IETF draft) | Live 25 Nov 2026, Keycloak 26.8.2 ([docs](docs/APP-TO-APP.md)) |
+| App-to-app (ID-JAG) | App A gets app B access for the user; the identity provider (IdP) decides (IETF draft) | Live 25 Nov 2026, Keycloak 26.8.2 ([docs](docs/APP-TO-APP.md)) |
 | Passkeys and DPoP | Passwordless sign-in; IDE bridge tokens bound to a key (RFC 9449) | Tested 26 Nov 2026 ([docs](docs/PASSKEYS-DPOP.md)) |
 | Agents acting for a user | Token names user and agent (`act`); gateway checks both; kill switch | Live 26 Nov 2026, Keycloak 26.8.2, one hop ([docs](docs/AGENTS.md)) |
 | Platform SSO | Mac sign-in through Keycloak (University of Oslo extension) | Keycloak side built, not run; Mac side not built ([docs](docs/PLATFORM-SSO.md)) |
@@ -145,7 +149,7 @@ These were reviewed after the gateway here was built. This PoC keeps its own gat
 enforces and logs. For production, use a maintained gateway. Running agentgateway in front of
 the same Keycloak is planned as step 12.
 
-What this PoC puts together is the Mac (Platform SSO, Apple Business, MDM), the apps and AI
+What this PoC puts together is the Mac (Platform SSO, Apple Business, device management), the apps and AI
 access under one self-hosted identity provider.
 
 ## Limits

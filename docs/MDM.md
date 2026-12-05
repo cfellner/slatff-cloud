@@ -1,7 +1,7 @@
 # IDE bridge with MDM (Jamf)
 
-The organisation sets where the bridge connects and runs it for every
-user. The user only signs in.
+With device management (MDM) the organisation sets where the bridge connects and runs it for
+every user. The user only signs in.
 
 ## What MDM sets
 
