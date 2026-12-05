@@ -7,6 +7,7 @@ Read in this order.
 | Page | What it covers |
 |---|---|
 | [../README.md](../README.md) | What SLATFF.Cloud is, status, requirements |
+| [AUDIENCES.md](AUDIENCES.md) | Who this is for: what each kind of reader can take from it, and what it does not answer |
 | [GUIDE.md](GUIDE.md) | Setup steps 1 to 10, troubleshooting |
 | [STANDARDS.md](STANDARDS.md) | Goal, standards and their status |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | Parts and how a request flows |
@@ -32,7 +33,7 @@ Read in this order.
 | [MDM.md](MDM.md) | IDE bridge settings and install with Jamf; Xcode controls |
 | [IDES.md](IDES.md) | IDE support matrix, testers wanted |
 | [KNOWLEDGE-DEMO.md](KNOWLEDGE-DEMO.md) | Same assistant, different answers by group |
-| [APPLE.md](APPLE.md) | Apple end to end: ABM/ASM federation, Shared Signals, Platform SSO (step 11) |
+| [APPLE.md](APPLE.md) | Apple end to end: Apple Business / School Manager federation, Shared Signals, Platform SSO (step 11) |
 | [PLATFORM-SSO.md](PLATFORM-SSO.md) | Mac sign-in through Keycloak |
 | [FILES.md](FILES.md) | Nextcloud: files, calendars, contacts |
 | [MEET.md](MEET.md) | Jitsi meetings (experimental) |

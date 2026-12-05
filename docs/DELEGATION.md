@@ -1,7 +1,8 @@
 # Delegation (step 5)
 
 A tool called on the user's behalf gets a token valid for that tool only, never the user's own
-token. Based on the IETF AIMS draft (draft-ietf-wimse-aims): authority narrows along the chain.
+token. Uses one idea from the IETF AIMS draft (draft-ietf-wimse-aims): authority narrows along
+the chain. The draft itself is not implemented.
 
 ## Flow
 
@@ -23,7 +24,7 @@ bash scripts/mac-step5-delegation.sh
 Creates `GATEWAY_CLIENT_SECRET` if missing, sets up Keycloak, builds `model-gateway` and
 `kb-tool`, runs the live tests with a temporary client, prints the audit lines.
 
-Offline: `bash model-gateway/tests/run.sh` (fake Keycloak, 28 checks, in CI).
+Offline: `bash model-gateway/tests/run.sh` (fake Keycloak, in CI).
 
 ## Result, 25 Nov 2026 (Keycloak 26.5)
 
@@ -71,9 +72,9 @@ expires with the subject token; no refresh token by default.
 | `awk: command not found` in Keycloak setup | The Keycloak image has no awk/cut/tr; scripts use plain bash |
 | Container restarts, `Permission denied` on `/app/*.py` | Files were mode 600; Dockerfiles use `COPY --chmod=755` (644 locks the `/app` folder) |
 
-## Next: full RFC 8693 delegation
+## Open for tool calls
 
-Agents acting for a user with `actor_token` and `act`: done as step 10 ([AGENTS.md](AGENTS.md)). Still open for tool calls:
+Agents already use `actor_token` and `act` (step 10, [AGENTS.md](AGENTS.md)). Tool calls do not yet:
 
 1. Require `issued_token_type` and `token_type` in the exchange response.
 2. Send `actor_token` (gateway's own token) so the new token carries `act`. Keycloak 26.8 needs `may_act` in the user's token for this, so the user would approve `model-gateway` at sign-in (scope `delegation:client:model-gateway` in Open WebUI).

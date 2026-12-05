@@ -9,7 +9,7 @@ Background: [HOW-IT-WORKS.md](HOW-IT-WORKS.md). Verified so far: [TESTING.md](TE
 4. Users
 5. Model gateway
 6. Delegation
-7. IDEs
+7. IDEs (7b app-to-app access, 7c passkeys and DPoP, 7d agents)
 8. Optional: files, meetings, remote access, Mac sign-in
 9. Operations
 10. Troubleshooting
@@ -77,7 +77,7 @@ Admin console: `https://id.<domain>/admin/`, user `admin`, password `KC_BOOTSTRA
 ./scripts/create-demo-user.sh bob   bob@example.org   none
 ```
 
-Passwords are asked, not passed on the command line. Several groups: `ai-users,files-users`.
+The script asks for each password. Several groups: `ai-users,files-users`.
 Sign in as carol first.
 
 | User | Expected |
@@ -148,7 +148,7 @@ Approve the agent on the consent screen. All lines PASS. Details: [AGENTS.md](AG
 | Files | `docker compose --profile files up -d` then `./scripts/setup-files.sh` | [FILES.md](FILES.md) |
 | Meetings | `LAN_IP` in `.env`, then `docker compose --profile meet up -d` | [MEET.md](MEET.md) |
 | Remote access | tunnel token in `.env`, DNS changes, `docker compose --profile tunnel up -d` | [REMOTE-ACCESS.md](REMOTE-ACCESS.md) |
-| Apple end to end | `bash scripts/mac-step11-apple.sh` (Platform SSO, ABM/ASM federation, Shared Signals) | [APPLE.md](APPLE.md) |
+| Apple end to end | `bash scripts/mac-step11-apple.sh` (Platform SSO, Apple Business / School Manager federation, Shared Signals) | [APPLE.md](APPLE.md) |
 
 ## 9. Operations
 
@@ -163,7 +163,7 @@ Approve the agent on the consent screen. All lines PASS. Details: [AGENTS.md](AG
 | Reset everything | `docker compose --profile files --profile meet down -v` (deletes users, chats, files) |
 
 Back up: volumes `postgres-data`, `open-webui-data`, `nextcloud-data`, `nextcloud-db`,
-`gateway-audit`, and `.env` (all secrets).
+`gateway-audit` and `.env` (all secrets).
 
 ## 10. Troubleshooting
 

@@ -8,17 +8,19 @@ who may use which model; a gateway enforces it at the model and logs every decis
 Proof of concept (PoC) by Christoph Fellner. It shows that these standards work together,
 tested on one Mac. Not for production.
 
+Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
+
 ## What it solves
 
-Organisations want AI, but who may use which model and which data is usually decided by the
-AI vendor or the chat app. SLATFF.Cloud puts that decision in an identity provider the
+Organisations want AI, but the AI vendor or the chat app usually decides who may use which
+model and which data. SLATFF.Cloud puts that decision in an identity provider the
 organisation runs itself, and enforces it at the model, at tools and between apps.
 
 ## Role in AI governance
 
 AI governance combines policy with evidence that the policy is applied. SLATFF.Cloud provides
 the technical controls and the evidence. Each AI request is bound to an authenticated user
-(and to any agent acting on their behalf), authorised against that user's roles, and recorded.
+(and to any agent acting on their behalf), authorised against that user's roles and recorded.
 Agents act only with the user's consent, and their access can be revoked at any time.
 
 | In scope | Out of scope |
@@ -73,7 +75,7 @@ Keycloak  Open WebUI   Nextcloud    Jitsi        (Nextcloud, Jitsi optional)
 | Open WebUI + Ollama | Chat, local model, sign-in only through Keycloak | Live 23 Nov 2026 |
 | Model gateway | Checks each user's token at the model; model and label policy; audit log | Live 23 Nov 2026 ([docs](docs/MODEL-GATEWAY.md)) |
 | Delegation | Tool calls with a token exchanged for that tool only (RFC 8693) | Live 25 Nov 2026 ([docs](docs/DELEGATION.md)) |
-| IDE bridge | Xcode, Visual Studio, Qt Creator use the gateway as the signed-in user | Xcode live 25 Nov 2026; Windows/Linux IDEs: [testers wanted](docs/IDES.md#testers-wanted) ([docs](docs/IDE-BRIDGE.md)) |
+| IDE bridge | IDEs use the gateway as the signed-in user | Xcode live 25 Nov 2026; Windows/Linux IDEs: [testers wanted](docs/IDES.md#testers-wanted) ([docs](docs/IDE-BRIDGE.md)) |
 | Knowledge demo | Same assistant, different answers by group | Not run yet ([docs](docs/KNOWLEDGE-DEMO.md)) |
 | Nextcloud (`--profile files`) | Files, calendars, contacts | Not run yet ([docs](docs/FILES.md)) |
 | Jitsi (`--profile meet`) | Meetings | Experimental ([docs](docs/MEET.md)) |
@@ -81,7 +83,7 @@ Keycloak  Open WebUI   Nextcloud    Jitsi        (Nextcloud, Jitsi optional)
 | App-to-app (ID-JAG) | App A gets app B access for the user; the IdP decides (IETF draft) | Live 25 Nov 2026, Keycloak 26.8.2 ([docs](docs/APP-TO-APP.md)) |
 | Passkeys and DPoP | Passwordless sign-in; IDE bridge tokens bound to a key (RFC 9449) | Tested 26 Nov 2026 ([docs](docs/PASSKEYS-DPOP.md)) |
 | Agents acting for a user | Token names user and agent (`act`); gateway checks both; kill switch | Live 26 Nov 2026, Keycloak 26.8.2, one hop ([docs](docs/AGENTS.md)) |
-| Platform SSO | Mac sign-in through Keycloak (University of Oslo extension) | Built, not run yet ([docs](docs/PLATFORM-SSO.md)) |
+| Platform SSO | Mac sign-in through Keycloak (University of Oslo extension) | Keycloak side built, not run; Mac side not built ([docs](docs/PLATFORM-SSO.md)) |
 | Apple Business / School Manager | Managed Apple Accounts sign in with Keycloak; Shared Signals to Apple | Built, not run yet ([docs](docs/APPLE.md)) |
 
 Only what is ticked in [docs/TESTING.md](docs/TESTING.md) counts as working.
@@ -121,7 +123,7 @@ To try it on one machine without a domain or Cloudflare: names under `slatff.tes
 certificate. Steps, limits and how to remove it: [docs/LOCAL.md](docs/LOCAL.md).
 
 ```sh
-./scripts/bootstrap.sh --local      # .env, certificate in ./local, prints the two next commands
+./scripts/bootstrap.sh --local      # .env, certificate in ./local, prints the next two commands
 docker compose up -d --build
 ```
 
@@ -134,7 +136,7 @@ The AI access part is not new. Maintained projects cover it:
 | [agentgateway](https://agentgateway.dev) | Gateway for LLM, MCP and agent-to-agent traffic. Validates Keycloak tokens; RFC 8693 token exchange with an `act` claim for the acting agent | Open source; commercial edition by Solo.io |
 | [Envoy AI Gateway](https://aigateway.envoyproxy.io) | Gateway for generative AI traffic on Envoy, with JWT/OIDC authentication and MCP authorisation rules | Open source |
 | [LiteLLM](https://docs.litellm.ai) | LLM proxy with role-based model access from OIDC tokens | Open source; SSO, audit logs and fine-grained access control in the paid Enterprise edition |
-| [Pomerium](https://www.pomerium.com/docs/capabilities/mcp) | Identity-aware proxy in front of apps, LLM gateways and MCP servers, with Keycloak integration | Open-source core; commercial editions |
+| [Pomerium](https://www.pomerium.com/docs/capabilities/mcp) | Identity-aware proxy in front of apps, LLM gateways and MCP servers | Open-source core; commercial editions |
 | [Keycloak as MCP authorisation server](https://www.keycloak.org/securing-apps/mcp-authz-server) | Keycloak's own guide for protecting MCP servers | Part of Keycloak |
 | [openDesk](https://www.opendesk.eu) | Sovereign workplace (Nextcloud, video, chat) with Keycloak in Univention Nubus; openDesk Edu adds Open WebUI with Ollama | Open source |
 

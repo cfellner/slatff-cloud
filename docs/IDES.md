@@ -6,11 +6,11 @@ The backend does not depend on OS or IDE. Client side: [IDE-BRIDGE.md](IDE-BRIDG
 |---|---|---|
 | Xcode 27 (macOS) | Internet Hosted chat provider, `http://127.0.0.1:11435`, header `x-api-key` | Works (25 Nov 2026) |
 | Visual Studio 2026 (Windows) | Copilot Bring Your Own Model (preview): custom OpenAI or Ollama endpoint; works without GitHub sign-in | Testers wanted |
-| Qt Creator | Qt AI Assistant (commercial): custom / Ollama LLM. QodeAssist (open source, OpenAI-compatible) is being wound down | Testers wanted |
+| Qt Creator | Qt AI Assistant is retired (no longer shipped since 30 Sep 2026). QodeAssist (open source, OpenAI-compatible) is being wound down. Qt Creator 20 has an agent client (ACP): not looked at | No tested route |
 | PyCharm | AI Assistant: provider "OpenAI-compatible", URL + key; no custom headers | Not tested |
 | VS Code | Copilot Chat: Custom Endpoint (1.122+), no GitHub sign-in needed; admins can disable via Copilot BYOK policy | Not tested |
 | Cursor | Requests go through Cursor's servers; endpoint must be public | Not suitable |
-| Qoder | Custom OpenAI / Anthropic-compatible provider; Repo Wiki always uses Qoder cloud | Not tested |
+| Qoder | Custom OpenAI / Anthropic-compatible provider; Repo Wiki uses Qoder's own model | Not tested |
 
 ## Test per IDE
 
@@ -28,5 +28,5 @@ another IDE from the table, please open an issue with:
 - OS, IDE and version
 - `python bridge.py selftest-store` output
 - provider settings used (screenshot of the dialog, key blanked)
-- result of the four tests above
+- result of the five tests above
 - relevant `bridge:` log lines and gateway audit lines (no tokens)

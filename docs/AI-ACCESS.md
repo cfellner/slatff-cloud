@@ -14,7 +14,7 @@ Question: who may use which AI, from which device, on whose hardware?
 
 - Sign-in only through Keycloak; no role, no account (bob refused, 23 Nov 2026).
 - Every model request checked with the user's own token at the gateway; model and label policy; audit line ([MODEL-GATEWAY.md](MODEL-GATEWAY.md)).
-- Same assistant, different knowledge by group ([KNOWLEDGE-DEMO.md](KNOWLEDGE-DEMO.md)).
+- Same assistant, different knowledge by group ([KNOWLEDGE-DEMO.md](KNOWLEDGE-DEMO.md)): built, not run yet.
 - Tools get a narrowed, exchanged token, never the user's ([DELEGATION.md](DELEGATION.md)).
 - IDEs use the same path ([IDE-BRIDGE.md](IDE-BRIDGE.md)).
 
@@ -32,20 +32,20 @@ restrictions page. Supervised devices. Check the schema for your OS version befo
 
 | Control | Key / declaration | Effect |
 |---|---|---|
-| External intelligence | `com.apple.configuration.external-intelligence.settings`: `Enabled`, `AllowSignIn`, `AllowedWorkspaceIDs` | off, sign-in off, or one workspace (Apple's integrated providers only, not a self-hosted workspace) |
+| External intelligence | `com.apple.configuration.external-intelligence.settings`: `Enabled`, `AllowSignIn`, `AllowedWorkspaceIDs` (26.4) | off, sign-in off, or one workspace (Apple's integrated providers only, not a self-hosted workspace) |
 | Apple Intelligence | `com.apple.configuration.intelligence.settings` | per feature: Writing Tools, Genmoji, Image Playground, Visual Intelligence, per app |
-| Siri AI | `com.apple.configuration.siri.settings`: `AllowSiriAI` (macOS 27) | Siri AI features off |
+| Siri AI | `com.apple.configuration.siri.settings`: `AllowSiriAI` | Siri AI features off |
 | Xcode coding assistant | `CodingAssistantAllowExternalIntegrations` = false in `com.apple.dt.Xcode` (macOS 26) | assistant off |
 | Predictive code completion | `IDEProhibitOnDeviceModelInteraction` = true in `com.apple.dt.Xcode` | off |
-| App launch (macOS 27) | `com.apple.configuration.app.settings`: `AllowedBinaries`, `DeniedBinaries` | allow or block binaries by team ID, signing ID, hash |
+| App launch (macOS 27) | `com.apple.configuration.app.settings`: `AllowedBinaries`, `DeniedBinaries` | allow or block binaries by signing information |
 
 The 15.x restriction keys for external intelligence are deprecated from 26.4 in favour of the
 declarations above.
 
 Gaps found (Nov 2026): no administrator setting that limits what an arbitrary agent or MCP
-server may do on a Mac, and no system-wide audit of agent actions. macOS 27.3 adds per-app and
-per-folder scopes for System & App Protection Override and Full Disk Access; MDM keys for them
-were not published at the time of writing.
+server may do on a Mac, and no system-wide audit of agent actions. macOS 27.3 (beta) lets users limit System &
+App Protection Override to chosen apps and Full Disk Access to chosen folders; no MDM keys for
+this were published at the time of writing.
 
 ## Combined
 

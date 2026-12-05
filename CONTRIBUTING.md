@@ -5,9 +5,11 @@
 ```sh
 bash model-gateway/tests/run.sh
 bash ide-bridge/tests/run.sh
+bash agents/tests/run.sh
+bash app-to-app/tests/run.sh
 ```
 
-Both must pass. CI runs them too. They need Python 3 with `aiohttp` and `PyJWT[crypto]`.
+All four must pass. CI runs them too. They need Python 3 with `aiohttp` and `PyJWT[crypto]`.
 
 ## Rules
 
@@ -24,4 +26,4 @@ are welcome: open an issue with the "IDE test report" template. Steps: [docs/IDE
 
 ## Bugs
 
-Open an issue with what you ran, what you expected, and what happened (log lines, tokens removed).
+Open an issue with what you ran, what you expected and what happened (log lines, tokens removed).

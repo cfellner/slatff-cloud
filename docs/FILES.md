@@ -27,6 +27,6 @@ Nextcloud at `https://files.<domain>`, sign-in through Keycloak. Status: not run
 - Office editing in the browser: Collabora Online (planned default) or Euro-Office.
 - Nextcloud Office Desktop: untested whether its sign-in goes through Keycloak.
 - Mail hosting.
-- Backup: volumes `nextcloud-data`, `nextcloud-db`.
+- A backup job. Back up the volumes `nextcloud-data` and `nextcloud-db` yourself.
 
 Reference design: openDesk (Kubernetes, own identity layer); here Docker Compose with your own Keycloak.

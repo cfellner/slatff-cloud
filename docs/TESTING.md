@@ -120,7 +120,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Live as bob: `access_denied` (user does not have role ai-user) (25 Nov 2026)
 - [x] Known gap confirmed: Keycloak as app B granted notes.write although the ID-JAG carried only notes.read (25 Nov 2026)
 
-## IDE bridge with MDM (part B, steps 3 and 4)
+## IDE bridge with MDM
 
 - [ ] `make-mdm-files.py` output: profiles upload to Jamf without errors
 - [ ] Settings profile installed: `bridge.py config` shows issuer, gateway, IDE as `managed`
@@ -163,7 +163,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] Mac registers with Keycloak; registration visible in the account console
 - [ ] Unlock and (macOS 27) login window with the Keycloak account
 - [ ] `kc-apply-apple-business.sh`: SSF transmitter on, ssf-configuration reachable from the internet
-- [ ] Apple Business Manager connection test signs in through Keycloak; SSF stream created
+- [ ] Apple Business connection test signs in through Keycloak; SSF stream created
 - [ ] Managed Apple Account signs in through Keycloak
 - [ ] Session end in Keycloak delivered to Apple (stream status, Keycloak log)
 
@@ -184,6 +184,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] files-users admitted, others refused; group mirrored
 - [ ] Break-glass `ncadmin`
 - [ ] App password in Apple clients; Keycloak token on WebDAV
+- [ ] [Cirruscope](https://cirruscope.app) (third-party Mac app around the Nextcloud web interface) against the files host: Keycloak sign-in with password and with passkey, sign-out, server address pre-set by a configuration profile
 
 ## Meetings
 

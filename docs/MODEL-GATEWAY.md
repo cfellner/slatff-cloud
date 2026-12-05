@@ -17,7 +17,7 @@ Open WebUI --(user token)--> model gateway --> Ollama
 |---|---|
 | Open WebUI connection | `OPENAI_API_BASE_URLS=http://model-gateway:8080/v1`, auth type `system_oauth` (forwards the user token), `ENABLE_OLLAMA_API=false` |
 | Keycloak | audience mapper `model-gateway` on client `open-webui` |
-| Policy | `model-gateway/policy.json`: `models`, `labels`, `tools` by realm role; reloaded on change; unknown labels refused |
+| Policy | `model-gateway/policy.json`: `models`, `labels`, `tools` by realm role, `agents`; reloaded on change; unknown labels refused |
 | Labels | text markers `CLASSIFICATION: <LABEL>` in the prompt (for example from retrieved documents) |
 | Audit | volume `gateway-audit`, `/audit/audit.jsonl`; prompt text only if `GATEWAY_AUDIT_LOG_PROMPTS=true` |
 | Model list | `GET /v1/models` without token returns the catalogue; with a token, filtered by role |
@@ -28,7 +28,7 @@ Show recent decisions: `bash scripts/show-audit.sh`.
 
 ```sh
 bash scripts/mac-step3.sh     # Keycloak settings, gateway, live tests, fresh Open WebUI
-bash model-gateway/tests/run.sh   # offline, fake Keycloak and model, 28 checks, in CI
+bash model-gateway/tests/run.sh   # offline, fake Keycloak and model, in CI
 ```
 
 Live result, 23 Nov 2026: permitted request 200; BOARD-ONLY for ai-user 403; model outside

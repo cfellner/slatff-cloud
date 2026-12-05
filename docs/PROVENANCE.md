@@ -12,7 +12,7 @@ present.
   parts on [search](https://forfoxes.ninja/eu-parlament-wechselt-zu-qwant-wie-europaeisch-ist-das/),
   [ODF](https://forfoxes.ninja/odf-pflicht-ab-2027-was-verwaltungen-jetzt-wissen-muessen/),
   [e-mail](https://forfoxes.ninja/wem-gehoert-ihre-mailbox-souveraene-e-mail-im-vergleich/),
-  [chat](https://forfoxes.ninja/matrix-statt-teams-souveraener-chat-fuer-behoerden-und-kmu/), and a
+  [chat](https://forfoxes.ninja/matrix-statt-teams-souveraener-chat-fuer-behoerden-und-kmu/) and a
   part on Nextcloud
 - IETF [draft-ietf-wimse-aims](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/): authority
   narrows along the chain (step 5); Steve Hutchinson's
@@ -31,7 +31,7 @@ present.
 ## Standards
 
 Listed with links in [STANDARDS.md](STANDARDS.md): OpenID Connect Core; OpenID Shared Signals
-Framework, CAEP and RISC; RFC 6749, 7009, 7519, 7523, 7636, 7638, 8252, 8417, 8628, 8693, 8707,
+Framework, CAEP and RISC; RFC 6749, 7009, 7519, 7523, 7636, 7638, 8252, 8417, 8628, 8693,
 8935, 8936, 9449; W3C WebAuthn; IETF drafts ID-JAG and AIMS.
 
 ## Software and documentation
