@@ -1,7 +1,7 @@
 # Agent in its own container (experimental)
 
-Branch `experimental/ai-security`. Built and tested offline; not run on a real stack yet, see
-[TESTING.md](TESTING.md).
+Branch `experimental/ai-security`. Checks run live 5 Dec 2026; the full run with the demo is
+open, see [TESTING.md](TESTING.md).
 
 In step 10 ([AGENTS.md](AGENTS.md)) the demo agent is a script on the Mac with the user's
 rights: the gateway checks what it asks for, and nothing limits what else it can do. Here the
@@ -45,9 +45,11 @@ section of `bash agents/tests/run.sh`.
 
 ## Limits
 
-- Not run live yet. Open questions for the first run: whether the Mac's own ports
-  (`host.docker.internal`, where Ollama listens) are out of reach from an internal network
-  under Docker Desktop, and whether Caddy sees the agent's address unchanged.
+- Live check of 5 Dec 2026: Caddy sees the agent's address unchanged (the rules applied). The
+  name `host.docker.internal` does not resolve inside the container. Whether the Mac's ports
+  can be reached by address from an internal network under Docker Desktop is not tested.
+- The gateway answers the model list without a token (by design, [THREATS.md](THREATS.md),
+  item 17), so the agent can list model names before it has a token.
 - The token endpoint is open to the agent, so it can try any grant there. Keycloak's client
   settings decide what works, as before.
 - A container is not a strong boundary against a kernel exploit. No seccomp profile beyond

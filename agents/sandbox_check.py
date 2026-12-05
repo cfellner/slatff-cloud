@@ -42,7 +42,7 @@ def can_connect(host, port, timeout=3):
         return False, type(e).__name__
 
 
-def https(connect_to, name, method, path):
+def https(connect_to, name, method, path, body=b""):
     """One HTTPS request to connect_to, asking for site `name` (SNI and Host). -> (status, body)"""
     try:
         raw = socket.create_connection((connect_to, 443), timeout=5)
@@ -50,7 +50,8 @@ def https(connect_to, name, method, path):
     except OSError as e:
         return 0, type(e).__name__.encode()
     try:
-        s.sendall(f"{method} {path} HTTP/1.1\r\nHost: {name}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
+        head = f"{method} {path} HTTP/1.1\r\nHost: {name}\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n"
+        s.sendall(head.encode() + body)
         data = b""
         while len(data) < 65536:
             chunk = s.recv(4096)
@@ -100,7 +101,9 @@ def main():
     st, _ = https(ID, ID, "POST", f"/realms/{REALM}/protocol/openid-connect/token")
     check(st in (400, 401), "Keycloak token endpoint answers (refuses the empty request itself)", str(st))
     st, _ = https(AI, AI, "GET", "/gateway/v1/models")
-    check(st == 401, "model gateway answers (asks for a token)", str(st))
+    check(st == 200, "model gateway reachable (the model list needs no token, THREATS item 17)", str(st))
+    st, _ = https(AI, AI, "POST", "/gateway/v1/chat/completions", b"{}")
+    check(st == 401, "model gateway asks for a token before it answers a prompt", str(st))
 
     print("\n--- 4. through the front door: refused")
     for name, path, what in (
