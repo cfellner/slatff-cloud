@@ -12,6 +12,8 @@ Read in this order.
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | Parts and how a request flows |
 | [AI-ACCESS.md](AI-ACCESS.md) | Why Keycloak decides AI access |
 | [ENDPOINT.md](ENDPOINT.md) | Experimental: find AI tools on a Mac with osquery, limit them with Santa |
+| [POST-QUANTUM.md](POST-QUANTUM.md) | Experimental: post-quantum status of standards, of identity and AI access scenarios, and of this PoC |
+| [NETWORK-CHECK.md](NETWORK-CHECK.md) | Experimental: which program on the Mac talked to the model (Wireshark with process names) |
 | [AGENT-SANDBOX.md](AGENT-SANDBOX.md) | Experimental: the demo agent in its own container on a closed network |
 | [AI-SECURITY.md](AI-SECURITY.md) | Experimental: the seven layers of AI security, what is covered here, open-source projects for the rest |
 | [NETWORK.md](NETWORK.md) | Host names, DNS, certificates |

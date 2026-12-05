@@ -143,3 +143,26 @@ classifier per task type with a confidence threshold. Pays off once a paid cloud
 next to the local ones.
 
 Next: [DELEGATION.md](DELEGATION.md).
+
+## Token check by introspection (experimental)
+
+Branch `experimental/ai-security`. Offline tests only, not run against Keycloak yet.
+
+Default: the gateway verifies a token's signature with Keycloak's public key. With
+`TOKEN_CHECK=introspect` in `.env` it asks Keycloak instead (RFC 7662, the realm's
+`/protocol/openid-connect/token/introspect`), as client `model-gateway` with
+`GATEWAY_CLIENT_SECRET`. Why: [THREATS.md](THREATS.md), cryptography.
+
+| | Signature | Introspection |
+|---|---|---|
+| Trust rests on | The token's signature algorithm | The TLS connection to Keycloak and the client secret |
+| Session ended at Keycloak | Token works until it expires | Refused within `INTROSPECT_CACHE_S` (default 30 s) |
+| Keycloak unreachable | Tokens still verify (cached keys) | Everything refused, 503 |
+| Cost | None | One call per token per cache period |
+
+Issuer, audience, subject and expiry are still checked here, from Keycloak's answer. Policy,
+DPoP, agent checks and audit are unchanged. `/healthz` shows `token_check`. A token signed with
+another key is refused because Keycloak says it is not active.
+
+Open: Keycloak's answer for an exchanged agent token (is `act` in it), and for a DPoP-bound
+token (is `cnf` in it). Both are needed for the checks that follow.

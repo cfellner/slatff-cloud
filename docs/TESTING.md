@@ -61,6 +61,10 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] Locked model, native mode (`LOCKED_MODEL_MODE=native`, GPU)
 - [x] Offline agent network: 24 checks of the Caddy rules (`agents/tests/caddy-rules.sh`: discovery, token endpoint and gateway let through for the agent range; sign-in page, signing keys, admin console, other realm, chat workspace, other gateway paths, meetings, files refused; all let through for other addresses) (28 Nov 2026, Caddy 2.10.2 without the Cloudflare module, branch `experimental/ai-security`)
 - [x] Offline agent hand-over: sign-in outside writes the access token only; the agent runs the 20 demo checks with it; no token or kill-switch mode stops it (28 Nov 2026, `agents/tests/run.sh`)
+- [x] Offline gateway: 15 checks of the token check by introspection (answer remembered: three requests, one call; no token, expired, other audience and a token signed with another key refused; policy still applies; ended session refused after the cache time while the signature check still accepts it; Keycloak unreachable gives 503 and an audit line) (4 Dec 2026, branch `experimental/ai-security`)
+- [ ] Introspection live: `TOKEN_CHECK=introspect`, chat works; end the session in Keycloak, next message refused within 30 s; agent token still shows `act`; IDE bridge token still shows `cnf`
+- [ ] Key rotation on a schedule (`kc-rotate-keys.sh RS256 3072` daily for a week): sign-in, IDE bridge, agent unaffected; old key providers removed
+- [ ] Network check ([NETWORK-CHECK.md](NETWORK-CHECK.md)): Wireshark 5.0 capture with process names; only Docker on port 11434; browser, IDE bridge and agent on the AI host
 - [ ] Cryptography check (`mac-crypto-check.sh`): hybrid key exchange at Caddy yes or no; realm keys listed
 - [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
 - [ ] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, read-only; no internet; no other container; Ollama's port on the Mac out of reach; front door paths allowed and refused; chat workspace still answers from the Mac

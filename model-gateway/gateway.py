@@ -65,6 +65,14 @@ TOKEN_ALGS = [a.strip() for a in os.environ.get("TOKEN_ALGS", "RS256,PS256,ES256
               if a.strip() in ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512")]
 
 AUDIENCE = os.environ.get("GATEWAY_AUDIENCE", "model-gateway")
+# How a token is checked (docs/THREATS.md, cryptography). "signature": verify it here with
+# Keycloak's public key. "introspect": ask Keycloak over TLS (RFC 7662), remember the answer for
+# INTROSPECT_CACHE_S seconds. Then no trust rests on the token's signature algorithm, and an
+# ended session is noticed within the cache time. Needs GATEWAY_CLIENT_SECRET.
+TOKEN_CHECK = os.environ.get("TOKEN_CHECK", "signature").lower()
+INTROSPECT_URL = os.environ.get("INTROSPECT_URL", f"{ISSUER}/protocol/openid-connect/token/introspect")
+INTROSPECT_CACHE_S = max(0, int(os.environ.get("INTROSPECT_CACHE_S", "30")))
+_introspected = {}
 POLICY_FILE = os.environ.get("POLICY_FILE", "/config/policy.json")
 AUDIT_FILE = os.environ.get("AUDIT_FILE", "/audit/audit.jsonl")
 LOG_PROMPTS = os.environ.get("AUDIT_LOG_PROMPTS", "false").lower() == "true"
@@ -171,19 +179,65 @@ def check_dpop(request, scheme, token, claims):
     return None
 
 
+def _provider_fault(request, why):
+    """The token could not be checked at all: refuse with 503, not 401 (the user is not at fault)."""
+    audit({"path": request.path, "decision": "deny", "reason": why})
+    raise web.HTTPServiceUnavailable(
+        text=json.dumps({"error": {"message": f"SLATFF model gateway: {why}", "type": "access_denied"}}),
+        content_type="application/json")
+
+
+async def introspect(request, token):
+    """RFC 7662: Keycloak says whether the token is active and returns its claims. -> (claims, why)"""
+    now = time.time()
+    k = hashlib.sha256(token.encode()).hexdigest()
+    hit = _introspected.get(k)
+    if hit and hit[1] > now:
+        return hit[0], None
+    if not CLIENT_SECRET:
+        _provider_fault(request, "token check by introspection is on, but GATEWAY_CLIENT_SECRET is empty")
+    try:
+        async with request.app["http"].post(
+                INTROSPECT_URL, data={"token": token, "client_id": AUDIENCE, "client_secret": CLIENT_SECRET},
+                timeout=ClientTimeout(total=10)) as r:
+            status, body = r.status, await r.json(content_type=None)
+    except Exception as e:
+        _provider_fault(request, f"the identity provider could not be asked about the token ({type(e).__name__})")
+    if status != 200 or not isinstance(body, dict):
+        _provider_fault(request, f"the identity provider refused the gateway's introspection request ({status})")
+    if body.get("active") is not True:
+        return None, "token not active at the identity provider"
+    aud = body.get("aud")
+    aud = aud if isinstance(aud, list) else [aud]
+    exp = body.get("exp")
+    if body.get("iss") != ISSUER or AUDIENCE not in aud or not body.get("sub") \
+            or not isinstance(exp, (int, float)) or exp < now - 30:
+        return None, "token rejected (issuer, audience, subject or expiry)"
+    if len(_introspected) > 5000:
+        _introspected.clear()
+    if INTROSPECT_CACHE_S:
+        _introspected[k] = (body, min(now + INTROSPECT_CACHE_S, exp))
+    return body, None
+
+
 async def verify(request):
     scheme, token = bearer(request)
     if not token:
         return None, "no user token"
-    try:
-        key = await asyncio.to_thread(jwks.get_signing_key_from_jwt, token)
-        claims = jwt.decode(
-            token, key.key, algorithms=TOKEN_ALGS,
-            audience=AUDIENCE, issuer=ISSUER, leeway=30,
-            options={"require": ["exp", "iat", "iss", "sub"]},
-        )
-    except Exception as e:
-        return None, f"token rejected ({type(e).__name__})"
+    if TOKEN_CHECK == "introspect":
+        claims, why = await introspect(request, token)
+        if not claims:
+            return None, why
+    else:
+        try:
+            key = await asyncio.to_thread(jwks.get_signing_key_from_jwt, token)
+            claims = jwt.decode(
+                token, key.key, algorithms=TOKEN_ALGS,
+                audience=AUDIENCE, issuer=ISSUER, leeway=30,
+                options={"require": ["exp", "iat", "iss", "sub"]},
+            )
+        except Exception as e:
+            return None, f"token rejected ({type(e).__name__})"
     why = check_dpop(request, scheme, token, claims)
     if why:
         return None, why
@@ -582,7 +636,7 @@ async def tool_call(request):
 
 async def health(request):
     return web.json_response({"ok": True, "issuer": ISSUER, "audience": AUDIENCE,
-                              "delegation": bool(CLIENT_SECRET)})
+                              "delegation": bool(CLIENT_SECRET), "token_check": TOKEN_CHECK})
 
 
 async def startup(app):

@@ -38,6 +38,9 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 
 ## Cryptography (added 3 Dec 2026)
 
+The wider picture (standards, identity and SaaS scenarios, AI governance, sovereignty, privacy):
+[POST-QUANTUM.md](POST-QUANTUM.md).
+
 On 2 Dec 2026 NSA, CISA and ONCD said that AI companies had disclosed discoveries affecting some
 cryptography in use, called it no immediate and widespread threat, and advised moving to
 post-quantum cryptography (joint statement of 2 Dec 2026, published on cisa.gov). No break of
@@ -47,7 +50,7 @@ RSA or elliptic curves has been published. What this PoC uses:
 |---|---|---|---|
 | TLS key exchange at Caddy | Hybrid X25519MLKEM768 if Caddy and the client both offer it | Post-quantum hybrid | Check with `scripts/mac-crypto-check.sh`. Not checked live yet |
 | TLS certificate | Let's Encrypt, or RSA 2048 in local mode | Classical | Waits on public CAs and browsers |
-| Keycloak tokens | RS256, RSA 2048 | Classical | `scripts/kc-rotate-keys.sh` changes key or algorithm (larger RSA, ES384, ES512). Not run yet. Keycloak 26.8 cannot sign with ML-DSA; see below |
+| Keycloak tokens | RS256, RSA 2048 | Classical | Three steps that need no new algorithm: see "Tokens without waiting for new signatures" below. Keycloak 26.8 cannot sign with ML-DSA |
 | Agent key | RSA 2048, RS256 | Classical | New key: delete the stored key, run step 10 again |
 | Passkeys, DPoP | P-256, ES256 | Classical, and a 256-bit curve | Passkeys: set by devices and browsers (WebAuthn). DPoP key of the IDE bridge: could move to P-384, not done |
 | Model fingerprint | SHA-256 | Hash | Not part of this warning |
@@ -64,6 +67,46 @@ RSA or elliptic curves has been published. What this PoC uses:
   Open WebUI and the gateway are untested with tokens of that size.
 - Changing to another classical algorithm is not a fix. It is practice for the day a
   post-quantum signature is available in Keycloak and in the token libraries.
+
+### Tokens without waiting for new signatures (added 4 Dec 2026)
+
+A recorded connection can be decrypted later. A token cannot be forged later: it has expired.
+Forging needs the realm's private key while that key is still in use. So for signatures the
+question is how long a key lives and who has to trust the signature at all.
+
+| Token | How it arrives | What protects it without a new algorithm |
+|---|---|---|
+| ID token at sign-in (Open WebUI, Nextcloud, agent console) | Straight from Keycloak's token endpoint | The TLS connection. OpenID Connect Core [3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), item 6, lets a client use TLS server validation in place of the signature check for a token fetched this way. Whether each client here does so is not checked |
+| Access token at the gateway and the tools | Handed on by the app or the agent | Signature (default), or introspection: the gateway asks Keycloak ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#token-check-by-introspection-experimental)) |
+| Agent's client assertion, DPoP proof | Signed by the client | Signature only. Short-lived (50 s, 60 s) |
+
+Chosen:
+
+1. Hybrid key exchange at Caddy, so every connection to Keycloak and the gateway is covered
+   (`scripts/mac-crypto-check.sh`).
+2. Short key life: `bash scripts/kc-rotate-keys.sh RS256 3072` on a schedule. A key that signs
+   for a day is a smaller target than one that signs for years. Reduces exposure; no guarantee,
+   since the speed of an unpublished attack is unknown. Old key providers stay in the realm and
+   have to be removed by hand. Not run yet.
+3. `TOKEN_CHECK=introspect` at the gateway. No trust rests on the token's signature, and an
+   ended session is noticed within the cache time (closes item 18 for the gateway). Costs one
+   call to Keycloak per token every 30 s, and the gateway refuses everything (503) while
+   Keycloak is unreachable. The tools (kb-tool, notes-api) still check signatures.
+
+Not chosen:
+
+- Reference tokens (the app holds a random value, the gateway fetches the real token): the
+  gateway would then also be covered by the TLS rule above, but every client changes. Too large
+  for this PoC.
+- Symmetric signatures (HMAC): not affected by the warning, but every service that verifies
+  would hold the secret that also signs.
+- Moving to ES256 or EdDSA: 256-bit curves are the weaker side of the guidance.
+
+A gateway with a protected connection is a boundary, not end-to-end protection: internal hops,
+libraries and stored data need their own check (the same point is made for commercial identity
+gateways, for example [Ping Identity, 15 Sep 2026](https://www.pingidentity.com/en-us/docs/blogs/identity-gateway-post-quantum-cryptography)).
+Here: containers reach Keycloak through Caddy; whether their TLS libraries offer the hybrid key
+exchange is not checked.
 
 Keycloak upstream (checked 3 Dec 2026):
 

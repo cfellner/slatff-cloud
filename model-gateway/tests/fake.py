@@ -33,6 +33,23 @@ def user_token(lifetime=60, jkt=None):
     if jkt:
         c["cnf"] = {"jkt": jkt}
     return jwt.encode(c, key, algorithm="RS256", headers={"kid":"k1"})
+# RFC 7662 introspection, as the gateway uses it with TOKEN_CHECK=introspect: the token must
+# carry this realm's signature, not be expired, and its user's session must not have been ended.
+INTRO = {"calls": 0, "ended": set()}
+async def introspect(r):
+    f = await r.post(); INTRO["calls"] += 1
+    if f.get("client_id") != "model-gateway" or f.get("client_secret") != "test-secret":
+        return web.json_response({"error":"invalid_client"}, status=401)
+    try:
+        c = jwt.decode(f.get("token",""), pub, algorithms=["RS256"], options={"verify_aud": False})
+    except Exception:
+        return web.json_response({"active": False})
+    if c.get("sub") in INTRO["ended"]:
+        return web.json_response({"active": False})
+    return web.json_response(dict(c, active=True))
+async def intro_test(r):
+    if r.query.get("end"): INTRO["ended"].add(r.query["end"])
+    return web.json_response({"calls": INTRO["calls"]})
 async def device(r):
     f = await r.post()
     if f.get("client_id") != "ide-bridge":
@@ -102,6 +119,8 @@ async def main():
     a=web.Application(); a.router.add_get("/realms/slatff/protocol/openid-connect/certs",certs)
     a.router.add_post("/realms/slatff/protocol/openid-connect/token",token)
     a.router.add_post("/realms/slatff/protocol/openid-connect/auth/device",device)
+    a.router.add_post("/realms/slatff/protocol/openid-connect/token/introspect",introspect)
+    a.router.add_get("/test/introspect",intro_test)
     a.router.add_get("/test/jkt",last_token)
     a.router.add_post("/test/revoke",revoke)
     b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat); b.router.add_get("/test/seen",seen); b.router.add_get("/test/last-body", lambda r: web.json_response(SEEN.get("body")))

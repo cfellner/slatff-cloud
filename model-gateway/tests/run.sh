@@ -36,7 +36,15 @@ PY
 OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8082 \
   POLICY_FILE=./policy-sec.json AUDIT_FILE=./audit/audit-sec.jsonl AUDIT_LOG_PROMPTS=true \
   MODEL_LOCK_FILE=./models.lock.json MODEL_DIR=./models MODEL_LOCK_REQUIRED=true python3 gateway.py > gw3.log 2>&1 & G3=$!
-trap 'kill $F $G $G2 $G3 $K 2>/dev/null' EXIT
+# Fourth and fifth gateway: tokens checked by asking Keycloak (TOKEN_CHECK=introspect), with a
+# 2 s cache; the fifth cannot reach Keycloak.
+OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8083 \
+  GATEWAY_CLIENT_SECRET=test-secret TOKEN_CHECK=introspect INTROSPECT_CACHE_S=2 \
+  POLICY_FILE=./policy.json AUDIT_FILE=./audit/audit-intro.jsonl python3 gateway.py > gw4.log 2>&1 & G4=$!
+OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8084 \
+  GATEWAY_CLIENT_SECRET=test-secret TOKEN_CHECK=introspect INTROSPECT_URL=http://127.0.0.1:9/introspect \
+  POLICY_FILE=./policy.json AUDIT_FILE=./audit/audit-intro-down.jsonl python3 gateway.py > gw5.log 2>&1 & G5=$!
+trap 'kill $F $G $G2 $G3 $G4 $G5 $K 2>/dev/null' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
 sleep 1
 A=$(python3 mint.py alice ai-user); C=$(python3 mint.py carol ai-admin,ai-user); B=$(python3 mint.py bob "")
@@ -202,6 +210,37 @@ t 503 "model file missing: refused" $S -H "Authorization: Bearer $A" -d "$P"
 mv models/away.gguf models/tiny-1b.gguf
 t 503 "model without a pinned fingerprint: refused when pins are required" $S -H "Authorization: Bearer $A" -d '{"model":"secret-model","messages":[]}'
 t 200 "first gateway, no pins configured: still serves" $U -H "Authorization: Bearer $A" -d "$P"
+
+echo "--- token check by introspection (docs/THREATS.md, cryptography)"
+I=localhost:8083/v1/chat/completions
+calls(){ curl -s "127.0.0.1:9001/test/introspect" | python3 -c 'import json,sys; print(json.load(sys.stdin)["calls"])'; }
+D2=$(python3 mint.py dora ai-user)
+FORGED=$(python3 - <<'PY'
+import time, jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+n = int(time.time())
+print(jwt.encode({"iss":"http://127.0.0.1:9001/realms/slatff","sub":"id-alice","aud":"model-gateway","azp":"open-webui",
+                  "iat":n,"exp":n+300,"roles":["ai-user","ai-admin"],"preferred_username":"alice"}, k, algorithm="RS256", headers={"kid":"k1"}))
+PY
+)
+c0=$(calls)
+t 200 "introspection: chat as dora" $I -H "Authorization: Bearer $D2" -d "$P"
+t 200 "introspection: second request" $I -H "Authorization: Bearer $D2" -d "$P"
+t 200 "introspection: third request" $I -H "Authorization: Bearer $D2" -d "$P"
+c1=$(calls); [ $((c1-c0)) = 1 ] && echo "PASS three requests, Keycloak asked once (answer remembered)" || { echo "FAIL introspection calls: $((c1-c0))"; fail=1; }
+t 401 "introspection: no token" $I -d "$P"
+t 401 "introspection: expired token" $I -H "Authorization: Bearer $OLD" -d "$P"
+t 401 "introspection: token for another audience" $I -H "Authorization: Bearer $X" -d "$P"
+t 401 "introspection: token signed with another key" $I -H "Authorization: Bearer $FORGED" -d "$P"
+t 403 "introspection: policy still applies (bob, no role)" $I -H "Authorization: Bearer $B" -d "$P"
+curl -s "127.0.0.1:9001/test/introspect?end=id-dora" >/dev/null; sleep 3
+t 401 "introspection: session ended at Keycloak, token refused after the cache time" $I -H "Authorization: Bearer $D2" -d "$P"
+grep -q "not active at the identity provider" /tmp/gw_out && echo "PASS refusal says the token is not active" || { echo "FAIL inactive message: $(cat /tmp/gw_out)"; fail=1; }
+t 200 "signature check, same token: still accepted until it expires (the difference)" $U -H "Authorization: Bearer $D2" -d "$P"
+t 503 "introspection: Keycloak not reachable, refused as a gateway fault" localhost:8084/v1/chat/completions -H "Authorization: Bearer $A" -d "$P"
+grep -q '"decision": "deny"' audit/audit-intro-down.jsonl && echo "PASS the unreachable case is in the audit log" || { echo "FAIL audit for unreachable"; fail=1; }
+curl -s localhost:8083/healthz | grep -q '"token_check": "introspect"' && echo "PASS health shows the token check mode" || { echo "FAIL health"; fail=1; }
 
 echo "--- evidence chain"
 python3 - <<'PY' && echo "PASS gateway and tool audit lines join on correlation ID and token ID" || { echo "FAIL evidence chain"; fail=1; }
