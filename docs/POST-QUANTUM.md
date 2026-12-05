@@ -46,7 +46,7 @@ What follows for this PoC:
 
 | Topic | European reading | Here |
 |---|---|---|
-| Key exchange | Hybrid, ML-KEM-768 or higher | X25519MLKEM768 at Caddy is a hybrid with ML-KEM-768. Fits. Whether BSI's TLS guideline (TR-02102-2) names this group is not checked |
+| Key exchange | Hybrid, ML-KEM-768 or higher | X25519MLKEM768 at Caddy is a hybrid with ML-KEM-768, negotiated in the live check of 5 Dec 2026. Fits. Whether BSI's TLS guideline (TR-02102-2) names this group is not checked |
 | Token signatures, later | ML-DSA-65 or -87, combined with a classical signature | Guidance written for OpenID Connect uses ML-DSA-44 as its example. For Europe plan for ML-DSA-65. A combined (composite) signature for JWT is not standardised as far as checked |
 | Until then | Classical signatures alone are acceptable for now, with end dates | RSA stays; rotation and introspection as described in THREATS.md |
 | Passkeys | Same end dates apply to P-256 | Set by Apple; no date announced |
@@ -106,7 +106,13 @@ What follows for this PoC:
 - Not legal advice. Whether a given retention period or law requires post-quantum protection
   is not assessed here.
 
-## Tested here (offline, 4 Dec 2026)
+## Tested here
+
+- Live, 5 Dec 2026: Caddy 2.11.9 negotiates X25519MLKEM768 for the id and ai hosts, also when the
+  client offers its default list (`scripts/mac-crypto-check.sh`, OpenSSL 3.5.10 as client).
+
+Offline, 4 Dec 2026:
+
 
 - The gateway's token library (PyJWT 2.15.1) skips a key of the new type `AKP` in Keycloak's key
   list and keeps working with the RSA key. It cannot verify ML-DSA signatures.
@@ -114,7 +120,8 @@ What follows for this PoC:
 
 ## Open
 
-- `scripts/mac-crypto-check.sh`: is the hybrid key exchange negotiated at Caddy.
+- Certificate key at Caddy is P-256: change to P-384 or RSA and test.
+- Refuse clients that do not offer the hybrid key exchange (opt-in), and see which devices that locks out.
 - Containers calling Keycloak through Caddy: do their TLS libraries offer it.
 - Key rotation on a schedule, and removal of old keys.
 - Introspection against a real Keycloak (agent and DPoP claims in the answer).

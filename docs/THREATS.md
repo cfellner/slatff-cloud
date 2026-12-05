@@ -48,8 +48,8 @@ RSA or elliptic curves has been published. What this PoC uses:
 
 | Where | Algorithm | Kind | What can be done here |
 |---|---|---|---|
-| TLS key exchange at Caddy | Hybrid X25519MLKEM768 if Caddy and the client both offer it | Post-quantum hybrid | Check with `scripts/mac-crypto-check.sh`. Not checked live yet |
-| TLS certificate | Let's Encrypt, or RSA 2048 in local mode | Classical | Waits on public CAs and browsers |
+| TLS key exchange at Caddy | Hybrid X25519MLKEM768 if Caddy and the client both offer it | Post-quantum hybrid | Negotiated in the live check of 5 Dec 2026 (`scripts/mac-crypto-check.sh`, Caddy 2.11.9). Clients that do not offer it still get a classical exchange |
+| TLS certificate | Let's Encrypt with a P-256 key (Caddy's default), or RSA 2048 in local mode | Classical, and a 256-bit curve in the default mode | Caddy can ask for P-384 or RSA (`key_type`). Not done. Post-quantum certificates wait on public CAs and browsers |
 | Keycloak tokens | RS256, RSA 2048 | Classical | Three steps that need no new algorithm: see "Tokens without waiting for new signatures" below. Keycloak 26.8 cannot sign with ML-DSA |
 | Agent key | RSA 2048, RS256 | Classical | New key: delete the stored key, run step 10 again |
 | Passkeys, DPoP | P-256, ES256 | Classical, and a 256-bit curve | Passkeys: set by devices and browsers (WebAuthn). DPoP key of the IDE bridge: could move to P-384, not done |
