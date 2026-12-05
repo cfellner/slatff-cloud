@@ -1,7 +1,7 @@
 # Who this is for
 
 SLATFF.Cloud is a proof of concept on one Mac. This page says what each kind of reader can take
-from it, where to start, and what it does not answer. Only ticked items in
+from it, where to start and what it does not answer. Only ticked items in
 [TESTING.md](TESTING.md) count as working.
 
 | Reader | Question | Start here |

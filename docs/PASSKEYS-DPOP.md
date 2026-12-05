@@ -2,7 +2,7 @@
 
 Follows the FIDO idea "prove you hold a key, never send a secret" in two places:
 
-| Where | Before | Now | Standard |
+| Where | Default | Added | Standard |
 |---|---|---|---|
 | People signing in | password | passkey (Touch ID, iCloud Keychain, security key) | WebAuthn / FIDO2, Keycloak 26.4+ supported |
 | IDE bridge tokens | bearer: a copied token works anywhere | bound to a key the bridge holds | DPoP, RFC 9449, Keycloak 26.4+ supported |
@@ -21,7 +21,7 @@ Open WebUI still uses plain Bearer tokens (it has no DPoP support).
 
 A token with `cnf.jkt` is accepted only with `Authorization: DPoP` and a proof that:
 is signed by that key, has `typ` `dpop+jwt`, matches method and URL (`DPOP_HTU_BASE` + path),
-is at most 60 s old, carries `ath` (hash of this token), and was not seen before.
+is at most 60 s old, carries `ath` (hash of this token) and was not seen before.
 Clients in `DPOP_REQUIRED_CLIENTS` (default `ide-bridge`) must send bound tokens.
 The audit line has `"dpop": true` for bound tokens.
 
@@ -32,7 +32,7 @@ cd ~/SLATFF.Cloud/slatff-cloud
 bash scripts/mac-step9-passkeys-dpop.sh
 ```
 
-Then sign the bridge in again, ask in Xcode, check `"dpop": true` in the audit, and set up a
+Then sign the bridge in again, ask in Xcode, check `"dpop": true` in the audit and set up a
 passkey for alice (steps printed by the script).
 
 Offline: `bash model-gateway/tests/run.sh` (11 DPoP checks) and `bash ide-bridge/tests/run.sh`.

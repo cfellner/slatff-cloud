@@ -39,6 +39,11 @@ environment. Later changes: admin console or the `scripts/kc-apply-*.sh` scripts
 | clients `jitsi`, `nextcloud` | meetings, files |
 | clients `model-gateway`, `kb-tool`, scope `kb-search` | delegation ([DELEGATION.md](DELEGATION.md)) |
 | client `ide-bridge` | IDE sign-in ([IDE-BRIDGE.md](IDE-BRIDGE.md)) |
+| clients `notes-agent`, `notes-api`, realm `apps` | app-to-app access ([APP-TO-APP.md](APP-TO-APP.md)) |
+| clients `agent-console`, `research-agent`, `rogue-agent` | agents acting for a user ([AGENTS.md](AGENTS.md)) |
+| clients `psso`, `psso-oidc`, `apple-business` | Mac sign-in and Apple federation ([APPLE.md](APPLE.md)) |
+
+The last three rows are added by the step scripts, not by the realm file.
 
 ## Open WebUI
 
@@ -75,3 +80,7 @@ Each `scripts/mac-step*.sh` writes its output to `logs/`.
 | `mac-step3.sh` | model gateway with live tests |
 | `mac-step5-delegation.sh` | token exchange and kb-tool with live tests |
 | `mac-step6-ide-bridge.sh` | Keycloak client and Caddy route for the IDE bridge |
+| `mac-step8-app-to-app.sh` | Keycloak upgrade, ID-JAG issuer, realm `apps`, notes API, demo |
+| `mac-step9-passkeys-dpop.sh` | passkeys for people, DPoP for the IDE bridge |
+| `mac-step10-agents.sh` | agent key, clients, gateway update, demo with kill switch |
+| `mac-step11-apple.sh` | Platform SSO (Keycloak side) and Apple Business / School Manager federation |

@@ -39,7 +39,7 @@ behalf, audit. Each part uses an open standard, so it can be replaced.
 | [CAEP 1.0](https://openid.net/specs/openid-caep-1_0-final.html), [RISC 1.0](https://openid.net/specs/openid-risc-1_0-final.html) | Event types: session-revoked, credential-change; account-disabled, -enabled, -purged | Built, not tested |
 | [RFC 8417](https://www.rfc-editor.org/rfc/rfc8417) SET, [RFC 8935](https://www.rfc-editor.org/rfc/rfc8935) push, [RFC 8936](https://www.rfc-editor.org/rfc/rfc8936) poll | Signed events and their delivery | Built, not tested |
 | [Apple Platform SSO](https://support.apple.com/guide/deployment/platform-sso-for-mac-dep7bbb05313/web) | Mac sign-in with Keycloak (Secure Enclave key; macOS 27 web-based method) | Built, not tested |
-| [draft-ietf-wimse-aims](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/) | Agent identity model (IETF draft) | Read; not implemented |
+| [draft-ietf-wimse-aims](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/) | Agent identity model (IETF draft) | One idea used (authority narrows along the chain); not implemented |
 | [draft-ietf-oauth-identity-assertion-authz-grant-06](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/) (ID-JAG) | App-to-app access for agents | Issuer tested 25 Nov 2026 (request, claims, typ, policy, errors). Receiver is Keycloak's, based on draft -01: takes scope from the request, not the ID-JAG. Not done: IdP metadata, refresh token or SAML subject, tenant, DPoP |
 
 "Live" and "Tested" mean ticked in [TESTING.md](TESTING.md) with a date. Nothing here is
