@@ -77,7 +77,8 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, no new privileges, read-only; no internet; no other container by name; discovery and token endpoint allowed; nine paths refused with 403; chat workspace and Keycloak still answer from the Mac. 24 of 25 passed; the one failure was a wrong expectation in the check (the model list needs no token), corrected afterwards (5 Dec 2026 12:10, Docker Desktop, branch `experimental/ai-security`)
 - [x] Agent container: check run again with the corrected script, all 28 lines passed, including "asks for a token before it answers a prompt" (401) (5 Dec 2026 13:04, branch `experimental/ai-security`)
 - [ ] Agent container: Ollama's port on the Mac tried by address, not only by name
-- [ ] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container, sign-in on the Mac, demo passes, audit names user and agent
+- [x] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container and registered next to the Keychain key; sign-in on the Mac as carol, access token handed over through a pipe; all 20 demo checks passed in the container (agent alone refused, user token alone refused, exchange without actor refused, delegated token 120 s with `act`, llama3.2:3b answered, llama3.2:1b refused for the agent, tampered token refused); audit names carol and research-agent (5 Dec 2026 13:05, Keycloak 26.8.2, branch `experimental/ai-security`)
+- [ ] Agent container: kill switch while the agent runs in the container (hand-over mode skips it)
 
 ## Knowledge demo
 

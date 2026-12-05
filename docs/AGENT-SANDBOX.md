@@ -1,7 +1,6 @@
 # Agent in its own container (experimental)
 
-Branch `experimental/ai-security`. Checks run live 5 Dec 2026; the full run with the demo is
-open, see [TESTING.md](TESTING.md).
+Branch `experimental/ai-security`. Run live 5 Dec 2026, checks and demo, see [TESTING.md](TESTING.md).
 
 In step 10 ([AGENTS.md](AGENTS.md)) the demo agent is a script on the Mac with the user's
 rights: the gateway checks what it asks for, and nothing limits what else it can do. Here the
