@@ -1,7 +1,7 @@
 # App-to-app access (step 8)
 
 App A gets access to app B's API for the signed-in user, without a second sign-in and without
-app B trusting app A directly. The company IdP decides. Standard: Identity Assertion JWT
+app B trusting app A directly. The company identity provider (IdP) decides. Standard: Identity Assertion JWT
 Authorization Grant (ID-JAG), draft-ietf-oauth-identity-assertion-authz-grant-06.
 
 ## Flow

@@ -1,5 +1,6 @@
 # Passkeys and DPoP (step 9)
 
+DPoP is Demonstrating Proof of Possession (RFC 9449): a token bound to a key the client holds.
 Follows the FIDO idea "prove you hold a key, never send a secret" in two places:
 
 | Where | Default | Added | Standard |

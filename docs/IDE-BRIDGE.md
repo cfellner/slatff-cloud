@@ -1,7 +1,7 @@
 # IDE bridge (step 6)
 
-Lets Xcode, Visual Studio and Qt Creator use the model gateway as the signed-in user. Same
-policy and audit as the browser chat.
+Lets an integrated development environment (IDE) such as Xcode use the model gateway as the
+signed-in user. Same policy and audit as the browser chat.
 
 ## Why a bridge
 
