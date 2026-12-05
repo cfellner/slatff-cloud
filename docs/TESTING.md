@@ -66,7 +66,8 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] Key rotation on a schedule (`kc-rotate-keys.sh RS256 3072` daily for a week): sign-in, IDE bridge, agent unaffected; old key providers removed
 - [ ] Network check ([NETWORK-CHECK.md](NETWORK-CHECK.md)): Wireshark 5.0 capture with process names; only Docker on port 11434; browser, IDE bridge and agent on the AI host
 - [x] Cryptography check (`mac-crypto-check.sh`): hybrid key exchange X25519MLKEM768 negotiated at Caddy for the id and ai hosts, also as the default offer; certificate key P-256 (Let's Encrypt, signed ecdsa-with-SHA384); realm signs with RS256 (5 Dec 2026, Caddy 2.11.9, OpenSSL 3.5.10 as client, branch `experimental/ai-security`)
-- [ ] Certificate key at Caddy changed from P-256 to P-384 or RSA (`key_type`); sign-in and Platform SSO still work
+- [x] Certificate key at Caddy changed from P-256 to P-384: `mac-cert-key.sh p384` moved the old certificates aside, Let's Encrypt issued new ones for the id and ai hosts within about two minutes (5 Dec 2026, Caddy 2.11.9, branch `experimental/ai-security`)
+- [ ] After the change to P-384: sign-in, chat, IDE bridge and Platform SSO still work; rollback path of `mac-cert-key.sh` (not exercised)
 - [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
 - [ ] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, read-only; no internet; no other container; Ollama's port on the Mac out of reach; front door paths allowed and refused; chat workspace still answers from the Mac
 - [ ] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container, sign-in on the Mac, demo passes, audit names user and agent

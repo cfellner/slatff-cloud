@@ -62,6 +62,7 @@ services:
       - "443:443"
     environment:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?add a Cloudflare DNS token to .env, see docs/NETWORK.md}
+      TLS_KEY_TYPE: ${TLS_KEY_TYPE:-p256}
       ID_HOST: ${ID_HOST}
       AI_HOST: ${AI_HOST}
       MEET_HOST: ${MEET_HOST}

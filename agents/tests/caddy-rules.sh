@@ -13,8 +13,9 @@ export ID_HOST=id.slatff.test AI_HOST=ai.slatff.test MEET_HOST=meet.slatff.test 
 export NO_PROXY='*' no_proxy='*'
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=test" -keyout "$W/tls.key" -out "$W/tls.crt" \
   -addext "subjectAltName=DNS:$ID_HOST,DNS:$AI_HOST,DNS:$MEET_HOST,DNS:$FILES_HOST" 2>/dev/null
-{ printf '{\n\thttps_port 8443\n\tauto_https disable_redirects\n\tadmin off\n}\n'
-  sed -e "s|/certs/|$W/|g" -e 's|root \* /srv/well-known|root * '"$W"'|' caddy/Caddyfile; } > "$W/Caddyfile"
+# test options go into the Caddyfile's own global block (its first line that is just "{")
+sed -e "s|/certs/|$W/|g" -e 's|root \* /srv/well-known|root * '"$W"'|' caddy/Caddyfile \
+  | awk '!done && $0=="{" {print; print "\thttps_port 8443"; print "\tauto_https disable_redirects"; print "\tadmin off"; done=1; next} {print}' > "$W/Caddyfile"
 fail=0
 code() { curl -sk -o /dev/null -m 5 -w '%{http_code}' --resolve "$1:8443:127.0.0.1" "https://$1:8443$2"; }
 expect() {   # expect <want> <host> <path> <what>
