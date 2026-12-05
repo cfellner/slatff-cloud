@@ -145,7 +145,8 @@ Next: [DELEGATION.md](DELEGATION.md).
 
 ## Token check by introspection (experimental)
 
-Branch `experimental/ai-security`. Offline tests only, not run against Keycloak yet.
+Branch `experimental/ai-security`. Run live 5 Dec 2026 with a client token
+(`scripts/mac-introspect-check.sh`); agent and DPoP tokens are open, see [TESTING.md](TESTING.md).
 
 Default: the gateway verifies a token's signature with Keycloak's public key. With
 `TOKEN_CHECK=introspect` in `.env` it asks Keycloak instead (RFC 7662, the realm's

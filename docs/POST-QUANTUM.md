@@ -126,5 +126,5 @@ Offline, 4 Dec 2026:
 - Refuse clients that do not offer the hybrid key exchange (opt-in), and see which devices that locks out.
 - Containers calling Keycloak through Caddy: do their TLS libraries offer it.
 - Key rotation on a schedule, and removal of old keys.
-- Introspection against a real Keycloak (agent and DPoP claims in the answer).
+- Introspection: agent and DPoP claims in Keycloak's answer (a client token was run live 5 Dec 2026).
 - Token size with ML-DSA against header limits at Caddy, Open WebUI and the gateway.
