@@ -6,6 +6,9 @@ who may use which model; a gateway enforces it at the model and logs every decis
 Proof of concept (PoC) by Christoph Fellner. It shows that these standards work together,
 tested on one Mac. Not for production.
 
+Ideas, design decisions and testing: Christoph Fellner. Code, scripts and documentation: written
+with an AI assistant. Details: [docs/PROVENANCE.md](docs/PROVENANCE.md#how-it-was-made).
+
 Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
 Short forms explained: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
