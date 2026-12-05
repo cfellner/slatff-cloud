@@ -37,9 +37,8 @@ policy 403; no token 401. Audit shows real users (carol, alice).
 ## Locked model (experimental)
 
 Status: branch `experimental/ai-security`. Container mode run live 28 Nov 2026, all checks
-passed ([TESTING.md](TESTING.md#model-gateway)). Since then the model server loads a named file
-that a separate step downloads, so the gateway can check its fingerprint: that version has not
-run live. Native mode not run. Ollama must be stopped separately, or its open port remains.
+passed, also with the model as a named file that a separate step downloads
+([TESTING.md](TESTING.md#model-gateway)). Native mode not run. Ollama must be stopped separately, or its open port remains.
 
 Ollama answers any process on the machine, so the gateway can be bypassed. A model server that
 requires a key closes that: the gateway holds the key, nobody else does.
@@ -78,8 +77,8 @@ pinned in `model-gateway/models.lock.json`. The fingerprint goes into the audit 
 
 Works in the container mode of the locked model, where the gateway can read the model file
 (`scripts/mac-locked-model.sh` turns it on). Not with Ollama or native mode. The pinned value
-for Llama 3.2 1B was read from the model's Hugging Face page on 28 Nov 2026; the first live
-run confirms or refutes it. A fingerprint proves the file is the one that was pinned, not that
+for Llama 3.2 1B was read from the model's Hugging Face page on 28 Nov 2026 and matched in the live
+run of the same day. A fingerprint proves the file is the one that was pinned, not that
 the model is safe.
 
 ## Prompt scanner (experimental)

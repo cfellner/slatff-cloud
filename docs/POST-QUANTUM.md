@@ -1,7 +1,8 @@
 # Post-quantum: where this PoC stands (experimental)
 
 Branch `experimental/ai-security`. Written 4 Dec 2026 after the joint statement by NSA, CISA and
-ONCD of 2 Dec 2026. Analysis and offline tests; live checks are open in [TESTING.md](TESTING.md).
+ONCD of 2 Dec 2026. Analysis, offline tests and two live checks (5 Dec 2026); the rest is open
+in [TESTING.md](TESTING.md).
 What this repository uses, algorithm by algorithm: [THREATS.md](THREATS.md), cryptography.
 
 ## Two different risks
@@ -16,7 +17,7 @@ What this repository uses, algorithm by algorithm: [THREATS.md](THREATS.md), cry
 | Area | State | Source |
 |---|---|---|
 | Key exchange | ML-KEM, FIPS 203. Hybrid group in TLS 1.3 available in current Go (Caddy) and JDK 27 | [NIST](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization), [JEP 527](https://openjdk.org/jeps/527) |
-| Signatures | ML-DSA, FIPS 204. Names for JWT and for passkeys in RFC 9964 (May 2026) | [RFC 9964](https://www.rfc-editor.org/info/rfc9964) |
+| Signatures | ML-DSA, FIPS 204. Names for JWT and for passkeys in RFC 9964 (2026) | [RFC 9964](https://www.rfc-editor.org/info/rfc9964) |
 | Token encryption (JWE) | No post-quantum standard | |
 | OpenID Connect guidance | TLS first; shorter rotation for classical keys; move clients one by one to ML-DSA; libraries must skip unknown key types; mind token size | [OpenID Foundation, Sep 2026](https://openid.net/post-quantum-openid-connect/) |
 | ID token from the token endpoint | TLS server validation may replace the signature check | [OpenID Connect Core 3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), item 6 |
@@ -32,7 +33,7 @@ the rules around them are not. Checked 4 Dec 2026; read the originals before rel
 | | Hybrid (classical plus post-quantum) | Algorithms named | Dates |
 |---|---|---|---|
 | EU, coordinated roadmap (NIS Cooperation Group, June 2025) | Left to national guidance | Not specified | Start and national plans by end of 2026; high-risk use cases by end of 2030; the rest as far as possible by 2035 |
-| Germany, BSI TR-02102-1 (2026-01) | Recommended for key agreement and for signatures | ML-KEM-768/1024, FrodoKEM; ML-DSA-65/87, SLH-DSA. Advises against Classic McEliece in new projects since autumn 2026 | Classical key agreement alone until 2031, classical signatures alone until end of 2035 (as reported) |
+| Germany, BSI TR-02102-1 (2026-01) | Recommended for key agreement and for signatures | ML-KEM-768/1024, FrodoKEM; ML-DSA-65/87, SLH-DSA. A separate BSI note (Sep 2026) advises against Classic McEliece in new projects | Classical key agreement alone until 2031, classical signatures alone until end of 2035 (as reported) |
 | France, ANSSI | Required for products with a long-term security claim (as reported) | ML-KEM, FrodoKEM; ML-DSA | From 2027 no certification of security products without post-quantum cryptography (as reported) |
 | UK, NCSC (March 2025) | Prefers one move to post-quantum only (as reported) | ML-KEM, ML-DSA | Discovery by 2028, priority systems by 2031, all by 2035 |
 | US, CNSA 2.0 (national security systems) | Not used | ML-KEM-1024, ML-DSA-87 | New acquisitions from 2027 |
@@ -47,9 +48,9 @@ What follows for this PoC:
 | Topic | European reading | Here |
 |---|---|---|
 | Key exchange | Hybrid, ML-KEM-768 or higher | X25519MLKEM768 at Caddy is a hybrid with ML-KEM-768, negotiated in the live check of 5 Dec 2026. Fits. Whether BSI's TLS guideline (TR-02102-2) names this group is not checked |
-| Token signatures, later | ML-DSA-65 or -87, combined with a classical signature | Guidance written for OpenID Connect uses ML-DSA-44 as its example. For Europe plan for ML-DSA-65. A combined (composite) signature for JWT is not standardised as far as checked |
+| Token signatures, later | ML-DSA-65 or -87, combined with a classical signature | Guidance written for OpenID Connect uses ML-DSA-44 as its example. For Europe plan for ML-DSA-65. A combined (composite) signature for JWT is an IETF draft, not a standard |
 | Until then | Classical signatures alone are acceptable for now, with end dates | RSA stays; rotation and introspection as described in THREATS.md |
-| Passkeys | Same end dates apply to P-256 | Set by Apple; no date announced |
+| Passkeys | Same end dates apply to P-256 | Set by devices and browsers; no date announced |
 | Who is bound | Public administration and critical infrastructure first; NIS2 entities through risk management | A small business is not addressed directly. Its customers and auditors may ask |
 | Evidence | The EU roadmap starts with an inventory of cryptography | The algorithm table in THREATS.md is that inventory for this stack |
 
@@ -57,7 +58,7 @@ What follows for this PoC:
 
 | Scenario | Trust rests on | Risk | In this PoC |
 |---|---|---|---|
-| Sign-in to apps with OpenID Connect | Signed tokens over TLS | Forgery | Yes. Hybrid key exchange at Caddy to check; ID tokens come from the token endpoint |
+| Sign-in to apps with OpenID Connect | Signed tokens over TLS | Forgery | Yes. Hybrid key exchange at Caddy confirmed 5 Dec 2026; ID tokens come from the token endpoint |
 | Sign-in to apps with SAML | Signed XML passed through the browser, so the TLS rule above does not help | Forgery | Not used. Prefer OpenID Connect where an app offers both |
 | Provisioning (SCIM) | TLS and a long-lived bearer token | Recording: directory data and the token | Not covered |
 | Access token at an API or gateway | Signature, or introspection | Forgery | Yes. `TOKEN_CHECK=introspect` ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#token-check-by-introspection-experimental)) |
@@ -74,7 +75,7 @@ What follows for this PoC:
 - The audit log is the evidence. It is a local file without signature or hash chain
   ([THREATS.md](THREATS.md), item 15). A hash chain would rest on SHA-256, which the warning does
   not concern; a signed log would need a signature that lasts as long as the evidence must.
-- Who asked and which agent acted is carried in a token. With introspection that statement
+- A token carries who asked and which agent acted. With introspection that statement
   comes from Keycloak over TLS for every request, not from a signature the gateway trusts.
 - The model fingerprint is a SHA-256 hash. A signed model (Sigstore) would add a classical
   signature again.
@@ -83,7 +84,7 @@ What follows for this PoC:
 
 - Self-hosted means the timetable is yours: key lengths, rotation, the switch to introspection
   and later to ML-DSA do not wait for a provider. It also means the work is yours.
-- Dependencies remain: Keycloak, Caddy and Go, the JDK, the token library, and for certificates
+- Dependencies remain: Keycloak, Caddy and Go, the JDK, the token library and, for certificates,
   a public CA. In the default mode DNS and the optional tunnel run through Cloudflare, which then
   sees connection metadata; local mode ([LOCAL.md](LOCAL.md)) has neither.
 - The algorithms are US standards (NIST). European guidance adds its own rules: hybrid use,
@@ -110,9 +111,10 @@ What follows for this PoC:
 
 - Live, 5 Dec 2026: Caddy 2.11.9 negotiates X25519MLKEM768 for the id and ai hosts, also when the
   client offers its default list (`scripts/mac-crypto-check.sh`, OpenSSL 3.5.10 as client).
+- Live, 5 Dec 2026: certificate key at Caddy changed from P-256 to P-384
+  (`scripts/mac-cert-key.sh p384`); sign-in and chat worked afterwards.
 
 Offline, 4 Dec 2026:
-
 
 - The gateway's token library (PyJWT 2.15.1) skips a key of the new type `AKP` in Keycloak's key
   list and keeps working with the RSA key. It cannot verify ML-DSA signatures.
@@ -120,7 +122,7 @@ Offline, 4 Dec 2026:
 
 ## Open
 
-- Certificate key at Caddy is P-256: change to P-384 or RSA and test.
+- After the change to P-384: IDE bridge and Platform SSO, and the rollback path of `mac-cert-key.sh`.
 - Refuse clients that do not offer the hybrid key exchange (opt-in), and see which devices that locks out.
 - Containers calling Keycloak through Caddy: do their TLS libraries offer it.
 - Key rotation on a schedule, and removal of old keys.

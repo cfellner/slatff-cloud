@@ -10,7 +10,7 @@ Options, Output; "Basic" is enough).
 ## Check
 
 1. Start a capture on the Mac on all interfaces, loopback included, with process information on.
-2. Use the chat in the browser, the IDE bridge from Xcode, and the agent demo once each.
+2. Use the chat in the browser, the IDE bridge from Xcode and the agent demo once each.
 3. Stop. Add the columns PID and Proc Name (profile "Processes").
 
 Expected:

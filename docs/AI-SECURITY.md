@@ -1,7 +1,7 @@
 # AI security map (experimental)
 
 Branch `experimental/ai-security`. SLATFF.Cloud is the identity layer of AI security. This page
-places it among the other layers, names an open-source project for each, and says what this
+places it among the other layers, names an open-source project for each and says what this
 repository does and does not do. One small, enforced and tested control per layer is the aim;
 nothing here is a product.
 
