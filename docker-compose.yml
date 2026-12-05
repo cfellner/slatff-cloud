@@ -103,6 +103,10 @@ services:
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
       # Sign-in only through Keycloak. Local sign-up and the password form are off.
       ENABLE_SIGNUP: "false"
+      # Open WebUI's own sign-in cookie. Its default is 4 weeks, far longer than a Keycloak
+      # session (docs/THREATS.md, item 23). An existing installation keeps the stored value:
+      # change it there in Admin Panel, Settings, General, JWT Expiration.
+      JWT_EXPIRES_IN: ${OPEN_WEBUI_SESSION:-10h}
       # Keep chats on this server: no sharing to the public Open WebUI community site.
       ENABLE_COMMUNITY_SHARING: "false"
       ENABLE_LOGIN_FORM: "false"

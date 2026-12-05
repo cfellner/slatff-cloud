@@ -35,6 +35,7 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 | 20 | Step 11: Keycloak SSF is experimental; Apple uses the older SSE CAEP profile | Watch Keycloak releases; re-test after upgrades |
 | 21 | Step 11: the University of Oslo Keycloak extension (GPL, third party) runs inside Keycloak; Weblogin SSO is built locally | Verified download (checksum, signature, signer key); review release notes before upgrading |
 | 22 | Step 11: Platform SSO registration without a registration token; device identifiers in attestation | Registration token or serial check for production |
+| 23 | Open WebUI keeps its own sign-in for 4 weeks by default. Seen 5 Dec 2026: the workspace opened a week after sign-in without asking Keycloak, old chats visible; the gateway refused the model request (no Keycloak token) | `JWT_EXPIRES_IN` set to 10 h in docker-compose.yml for new installations; existing ones change it in the admin panel (Admin, System, Authentication; done on the test stack 5 Dec 2026). That the workspace asks Keycloak again after 10 h is not verified yet. Chats stored in Open WebUI stay readable for as long as its own sign-in lasts |
 
 ## Cryptography (added 3 Dec 2026)
 

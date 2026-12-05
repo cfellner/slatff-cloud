@@ -67,7 +67,12 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [ ] Network check ([NETWORK-CHECK.md](NETWORK-CHECK.md)): Wireshark 5.0 capture with process names; only Docker on port 11434; browser, IDE bridge and agent on the AI host
 - [x] Cryptography check (`mac-crypto-check.sh`): hybrid key exchange X25519MLKEM768 negotiated at Caddy for the id and ai hosts, also as the default offer; certificate key P-256 (Let's Encrypt, signed ecdsa-with-SHA384); realm signs with RS256 (5 Dec 2026, Caddy 2.11.9, OpenSSL 3.5.10 as client, branch `experimental/ai-security`)
 - [x] Certificate key at Caddy changed from P-256 to P-384: `mac-cert-key.sh p384` moved the old certificates aside, Let's Encrypt issued new ones for the id and ai hosts within about two minutes (5 Dec 2026, Caddy 2.11.9, branch `experimental/ai-security`)
-- [ ] After the change to P-384: sign-in, chat, IDE bridge and Platform SSO still work; rollback path of `mac-cert-key.sh` (not exercised)
+- [x] Workspace opened a week after sign-in (Open WebUI's own 4-week session, no Keycloak prompt): model request refused by the gateway, "a valid Keycloak token is required (no user token)"; browser accepted the new P-384 certificate (5 Dec 2026, carol, Safari)
+- [ ] Open WebUI session limited to 10 h (`JWT_EXPIRES_IN`, or admin panel on an existing installation): after that the workspace sends the user to Keycloak
+- [x] After the change to P-384: fresh sign-in through Keycloak as carol and as alice (private window), chat answered by llama3.2:3b through the gateway (5 Dec 2026, Safari)
+- [x] Stale workspace session: model refused until the user signed out and in again through Keycloak, then answered (5 Dec 2026, carol)
+- [x] Fingerprint control fails closed: a gateway still running with `MODEL_LOCK_REQUIRED=true` and no usable lock file refused with "model 'llama3.2:1b' has no pinned fingerprint" (5 Dec 2026, alice; found by accident after a branch switch, fixed by restarting the gateway)
+- [ ] After the change to P-384: IDE bridge and Platform SSO still work; rollback path of `mac-cert-key.sh` (not exercised)
 - [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
 - [ ] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, read-only; no internet; no other container; Ollama's port on the Mac out of reach; front door paths allowed and refused; chat workspace still answers from the Mac
 - [ ] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container, sign-in on the Mac, demo passes, audit names user and agent
