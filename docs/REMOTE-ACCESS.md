@@ -8,9 +8,9 @@ Status: not run yet.
 - The sign-in page is on the internet. Keycloak brute-force protection is on; add OTP or passkeys first.
 - Cloudflare terminates TLS and sees the traffic. A VPN (WireGuard, Tailscale, Headscale, NetBird) keeps it end to end.
 - Meetings (UDP) do not work through the tunnel.
-- `/admin` on the id host returns 403 for tunnel requests (`Cf-Connecting-Ip` present).
+- `/admin` and the master realm on the id host return 403 for tunnel requests (`Cf-Connecting-Ip` present).
 - Free plan: 100 MB per upload.
-- Home devices also go through Cloudflare (one name per service, required by OpenID Connect).
+- Home devices also go through Cloudflare (one name per service; tokens name one Keycloak address).
 
 ## Step 11 (Apple Business / School Manager)
 

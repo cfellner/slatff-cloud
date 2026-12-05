@@ -56,7 +56,7 @@ bash scripts/ide-bridge.sh agent status
 - LaunchAgent `cloud.slatff.ide-bridge`: starts at login, restarted if it stops.
 - Copies `bridge.py` and the settings to `~/Library/Application Support/slatff/`.
 - Log: `~/Library/Logs/slatff-ide-bridge.log`. The key is not written to the log.
-- Starts even when signed out and refuses requests with a reason. `login` is still done by the user; the running agent picks it up on the next request.
+- Starts even when signed out and refuses requests with a reason. The user still runs `login`; the running agent picks it up on the next request.
 - `key new` replaces the key; then `agent install` again to restart, and update the IDE.
 - Remove: `agent uninstall` (sign-in and key stay in the Keychain; `logout` ends the session).
 - Needs `/usr/bin/python3` (Xcode or Command Line Tools).
@@ -75,8 +75,8 @@ Windows (Task Scheduler) and Linux (systemd user unit): not built; testers wante
 docker compose exec -T model-gateway sh -c 'tail -3 /audit/audit.jsonl'
 ```
 
-Expect your user, `client: ide-bridge`, `ide: <label>`. The IDE label is reported by the
-bridge, not verified.
+Expect your user, `client: ide-bridge`, `ide: <label>`. The bridge reports the IDE
+label; the gateway does not verify it.
 
 Offline tests: `bash ide-bridge/tests/run.sh` (42 checks: both API styles, key in header and
 URL, policy refusals, refresh, revocation, audit fields, stable key, start without sign-in,
@@ -100,7 +100,7 @@ Observed:
 - Once a labelled message is in a conversation, every later request in it is refused, because the history is resent. Start a new conversation.
 - Xcode runs its own documentation search before calling the model.
 - llama3.2:1b answers Xcode's search tool with tool calls and returns no text; Xcode shows nothing. llama3.2:3b answers. Use 3b or larger, or turn off search (binoculars) in the chat box.
-- Custom providers work only in Chat. Xcode 27 recommends agents (Claude Agent, Codex, Antigravity), which use their own accounts and bypass the gateway.
+- Custom providers work only in Chat. Xcode's built-in agents (Claude Agent, Codex, Gemini) use their own accounts and bypass the gateway.
 
 ## Notes from the first Xcode run (25 Nov 2026)
 
@@ -116,7 +116,7 @@ Observed:
 ## Limits
 
 - Chat only where the IDE uses this provider. Vendor agents and inline completions (Xcode Claude Agent and Codex, Copilot's own models) bypass it.
-- Not yet tested with the real IDEs.
+- Tested with Xcode only ([IDES.md](IDES.md)).
 - Not a signed app. On macOS it runs as a LaunchAgent or in a terminal.
 - The developer's computer must resolve and reach the SLATFF host names.
 

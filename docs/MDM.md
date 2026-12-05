@@ -1,6 +1,6 @@
 # IDE bridge with MDM (Jamf)
 
-Part B, steps 3 and 4. The organisation sets where the bridge connects and runs it for every
+The organisation sets where the bridge connects and runs it for every
 user. The user only signs in.
 
 ## What MDM sets

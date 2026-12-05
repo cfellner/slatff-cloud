@@ -1,10 +1,10 @@
 # Apple end to end (step 11)
 
-One Keycloak account from Apple Business Manager to the Mac login window to the AI gateway.
+One Keycloak account from Apple Business to the Mac login window to the AI gateway.
 Status: built, not run yet. See [TESTING.md](TESTING.md).
 
 ```
-Apple Business Manager / Apple School Manager
+Apple Business / Apple School Manager
   federated authentication: Managed Apple Accounts sign in with Keycloak (OIDC)
   Shared Signals: Keycloak tells Apple about revoked sessions, changed credentials,
   disabled accounts (SSF transmitter, legacy SSE CAEP profile)
@@ -23,7 +23,7 @@ IDE bridge (DPoP), agents, model gateway: steps 6 to 10
 
 | Part | Here | Status |
 |---|---|---|
-| ABM/ASM federation | client `apple-business`, `scripts/kc-apply-apple-business.sh` | Built, not run |
+| Apple Business / School Manager federation | client `apple-business`, `scripts/kc-apply-apple-business.sh` | Built, not run |
 | Shared Signals to Apple | Keycloak SSF transmitter (experimental), receiver profile `SSE_CAEP` | Built, not run |
 | Platform SSO, Keycloak side | [keycloak-psso-extension](https://github.com/unioslo/keycloak-psso-extension) 0.58b, `scripts/kc-apply-psso.sh` | Built, not run |
 | Platform SSO, Mac side | [Weblogin SSO](https://github.com/unioslo/weblogin-mac-sso-extension), built with your Team ID | Not built |
@@ -33,7 +33,7 @@ IDE bridge (DPoP), agents, model gateway: steps 6 to 10
 
 | Need | Why |
 |---|---|
-| Apple Business Manager or Apple School Manager, admin role for domains and federation | Federation is configured there |
+| Apple Business or Apple School Manager, admin role for domains and federation | Federation is configured there |
 | A domain you can verify there (DNS TXT record) | Users sign in as `name@that-domain`. Verifying, locking and capturing it stops new personal Apple Accounts on the domain |
 | The id host reachable from the internet | Apple's servers call Keycloak. Tunnel profile, id host only ([REMOTE-ACCESS.md](REMOTE-ACCESS.md)) |
 | Keycloak users with email at that domain, first and last name | Apple matches the Managed Apple Account by email and reads `given_name`, `family_name` |
@@ -53,10 +53,10 @@ bash scripts/mac-step11-apple.sh          # all; or: psso | apple
    checksum, SSH signature, signer key matched against the maintainer's GitHub keys).
 3. Adds `declarative-ui,ssf` to `KC_FEATURES`, restarts Keycloak.
 4. Platform SSO realm settings, `apple-app-site-association`, MDM profiles in `dist/mdm/`.
-5. Apple federation client and SSF transmitter. Prints the values for Apple Business Manager and
+5. Apple federation client and SSF transmitter. Prints the values for Apple Business and
    copies the client secret to the clipboard.
 
-## Apple Business Manager
+## Apple Business
 
 Apple's steps ([Apple Business guide](https://support.apple.com/guide/business/federated-authentication-identity-provider-axmfcab66783/web)):
 
