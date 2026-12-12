@@ -10,7 +10,7 @@ jobs:
   agent:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Offline tests (fake Keycloak, real gateway)
         run: |
           pip install --quiet "aiohttp>=3.9,<4" "PyJWT[crypto]>=2.8,<3"

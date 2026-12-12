@@ -37,7 +37,7 @@ jobs:
     env:
       OIDC: https://id.slatff.test/realms/slatff
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Bootstrap local mode
         run: |
           ./scripts/bootstrap.sh --local
