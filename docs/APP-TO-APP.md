@@ -6,12 +6,23 @@ Authorization Grant (ID-JAG), draft-ietf-oauth-identity-assertion-authz-grant-06
 
 ## Flow
 
-```
-user signs in to app A (notes-agent) at realm slatff        -> ID token (aud notes-agent)
-app A -> realm slatff: token exchange (RFC 8693),
-         requested_token_type id-jag, audience = realm apps   -> ID-JAG (typ oauth-id-jag+jwt)
-app A -> realm apps: JWT bearer grant (RFC 7523), assertion   -> access token from realm apps
-app A -> notes-api with that token                             -> the user's notes
+```mermaid
+%%{init: {"sequence": {"mirrorActors": false}}}%%
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant S as Realm slatff
+    participant A as App A<br/>(notes-agent)
+    participant P as Realm apps
+    participant N as notes-api
+    U->>S: Signs in to app A
+    S-->>A: ID token (aud notes-agent)
+    A->>S: Token exchange (RFC 8693),<br/>requested_token_type id-jag,<br/>audience = realm apps
+    S-->>A: ID-JAG (typ oauth-id-jag+jwt)
+    A->>P: JWT bearer grant (RFC 7523), assertion = ID-JAG
+    P-->>A: Access token from realm apps
+    A->>N: API request
+    N-->>A: User's notes
 ```
 
 | Role in the draft | Here |

@@ -65,17 +65,16 @@ Questions from Lothar Zeitler's ForFoxes series on the sovereign workplace ([con
 
 ## Components
 
-```
-devices on your network
-        | HTTPS
-      Caddy (only open port)
-   _____|______________________________
-  |          |             |           |
-Keycloak  Open WebUI   Nextcloud    Jitsi        (Nextcloud, Jitsi optional)
-             |
-       model gateway ── kb-tool (demo tool, delegated token)
-             |
-           Ollama (native on the host)
+```mermaid
+flowchart TD
+    D[Devices on your network] -->|HTTPS| C[Caddy<br/>only open port]
+    C --> K[Keycloak]
+    C --> W[Open WebUI]
+    C --> N[Nextcloud<br/>optional]
+    C --> J[Jitsi<br/>optional]
+    W --> G[Model gateway]
+    G --- T[kb-tool<br/>demo tool, delegated token]
+    G --> O[Ollama<br/>native on the host]
 ```
 
 | Component | Purpose | Status |
