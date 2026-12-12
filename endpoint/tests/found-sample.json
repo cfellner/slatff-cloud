@@ -1,0 +1,8 @@
+[
+  {"kind": "process", "name": "python3", "path": "/usr/bin/python3", "detail": "python3 agents/agent.py run", "team_id": "", "signing_id": "com.apple.python3"},
+  {"kind": "process", "name": "ollama", "path": "/Applications/Ollama.app/Contents/Resources/ollama", "detail": "ollama serve", "team_id": "TEAMID0000", "signing_id": "com.electron.ollama"},
+  {"kind": "listener", "name": "ollama", "path": "/Applications/Ollama.app/Contents/Resources/ollama", "detail": "127.0.0.1:11434", "team_id": "", "signing_id": ""},
+  {"kind": "app", "name": "Ollama.app", "path": "/Applications/Ollama.app", "detail": "com.electron.ollama", "team_id": "", "signing_id": ""},
+  {"kind": "process", "name": "cursor", "path": "/Applications/Cursor.app/Contents/MacOS/Cursor", "detail": "Cursor", "team_id": "TEAMID1111", "signing_id": "com.example.cursor"},
+  {"kind": "config", "name": "mcp.json", "path": "/Users/alice/.cursor/mcp.json", "detail": "", "team_id": "", "signing_id": ""}
+]

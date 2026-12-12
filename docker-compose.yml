@@ -63,6 +63,7 @@ services:
       - "${PUBLISH_IP:-0.0.0.0}:443:443"
     environment:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?add a Cloudflare DNS token to .env, see docs/NETWORK.md}
+      TLS_KEY_TYPE: ${TLS_KEY_TYPE:-p256}
       ID_HOST: ${ID_HOST}
       AI_HOST: ${AI_HOST}
       MEET_HOST: ${MEET_HOST}
@@ -103,6 +104,10 @@ services:
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
       # Sign-in only through Keycloak. Local sign-up and the password form are off.
       ENABLE_SIGNUP: "false"
+      # Open WebUI's own sign-in cookie. Its default is 4 weeks, far longer than a Keycloak
+      # session (docs/THREATS.md, item 23). An existing installation keeps the stored value:
+      # change it there in Admin Panel, Settings, General, JWT Expiration.
+      JWT_EXPIRES_IN: ${OPEN_WEBUI_SESSION:-10h}
       # Keep chats on this server: no sharing to the public Open WebUI community site.
       ENABLE_COMMUNITY_SHARING: "false"
       ENABLE_LOGIN_FORM: "false"
@@ -139,18 +144,30 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       UPSTREAM_URL: ${MODEL_UPSTREAM_URL:-http://host.docker.internal:11434/v1}
+      # Locked model (docs/MODEL-GATEWAY.md): key for a model server that refuses requests
+      # without it. Empty = no key sent (Ollama has no such check).
+      UPSTREAM_API_KEY: ${MODEL_API_KEY:-}
+      # Model fingerprints (experimental, docs/AI-SECURITY.md): true = serve a model only if its
+      # file in the llama-models volume matches the SHA-256 pinned in models.lock.json.
+      MODEL_LOCK_REQUIRED: ${MODEL_LOCK_REQUIRED:-false}
       OIDC_ISSUER: https://${ID_HOST}/realms/slatff
       GATEWAY_AUDIENCE: model-gateway
       AUDIT_LOG_PROMPTS: ${GATEWAY_AUDIT_LOG_PROMPTS:-false}
       # Delegation (docs/DELEGATION.md): the gateway's own Keycloak client secret, used
       # only for token exchange. Empty = tool calls are refused (503).
       GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:-}
+      # Experimental (docs/THREATS.md, cryptography): "introspect" = ask Keycloak about every
+      # token instead of checking its signature here. Needs GATEWAY_CLIENT_SECRET.
+      TOKEN_CHECK: ${TOKEN_CHECK:-signature}
+      INTROSPECT_CACHE_S: ${INTROSPECT_CACHE_S:-30}
       # Proof of possession (docs/PASSKEYS-DPOP.md): public URL the gateway is called at, and
       # clients that must send DPoP-bound tokens. Open WebUI still uses plain Bearer tokens.
       DPOP_HTU_BASE: https://${AI_HOST}/gateway
       DPOP_REQUIRED_CLIENTS: ${DPOP_REQUIRED_CLIENTS:-ide-bridge}
     volumes:
       - ./model-gateway/policy.json:/config/policy.json:ro
+      - ./model-gateway/models.lock.json:/config/models.lock.json:ro
+      - llama-models:/models:ro
       - gateway-audit:/audit
     # No published port. Only containers on this network reach it.
 
@@ -189,6 +206,38 @@ services:
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
+
+  # Experimental, locked model (docs/MODEL-GATEWAY.md): llama.cpp server in a container, CPU only.
+  # No published port, and it answers only requests that carry MODEL_API_KEY, which the gateway
+  # holds. Start it with scripts/mac-locked-model.sh (it sets the key first).
+  # Downloads the one model file into the llama-models volume, once. Runs before llama.
+  model-fetch:
+    profiles: ["llama-container"]
+    image: curlimages/curl:latest
+    user: "0"
+    restart: "no"
+    environment:
+      FILE: ${LOCKED_MODEL_FILE:-Llama-3.2-1B-Instruct-Q4_K_M.gguf}
+      URL: ${LOCKED_MODEL_URL:-https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/9971ce1bbba2f8b55de026a783323a808b3eeedb/Llama-3.2-1B-Instruct-Q4_K_M.gguf}
+    entrypoint: ["sh", "-c"]
+    command:
+      - 'f="/models/$$FILE"; if [ ! -s "$$f" ]; then curl -fL --retry 3 -o "$$f.part" "$$URL" && mv "$$f.part" "$$f"; fi'
+    volumes:
+      - llama-models:/models
+
+  llama:
+    profiles: ["llama-container"]
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_CPP_TAG:-server}
+    restart: unless-stopped
+    depends_on:
+      model-fetch:
+        condition: service_completed_successfully
+    environment:
+      LLAMA_API_KEY: ${MODEL_API_KEY:-}
+    command: ["-m", "/models/${LOCKED_MODEL_FILE:-Llama-3.2-1B-Instruct-Q4_K_M.gguf}",
+              "--alias", "${LOCKED_MODEL_ALIAS:-llama3.2:1b}", "--host", "0.0.0.0", "--port", "8080"]
+    volumes:
+      - llama-models:/models:ro
 
   # --- Optional: files, calendar and contacts (see docs/FILES.md) ----------------
   # Start with: docker compose --profile files up -d, then ./scripts/setup-files.sh
@@ -343,6 +392,7 @@ services:
 volumes:
   postgres-data:
   ollama-data:
+  llama-models:
   open-webui-data:
   caddy-data:
   caddy-config:

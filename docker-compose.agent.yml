@@ -1,0 +1,52 @@
+# Experimental: the demo agent in its own container (docs/AGENT-SANDBOX.md).
+# Used by scripts/mac-agent-sandbox.sh, which adds this file to COMPOSE_FILE for its own run.
+# The agent's network is internal (no route out) and holds two containers: the agent and Caddy.
+# Caddy lets that network use Keycloak's discovery and token endpoint and the model gateway,
+# and refuses everything else (caddy/Caddyfile, AGENT_SUBNET).
+services:
+  caddy:
+    environment:
+      AGENT_SUBNET: ${AGENT_SUBNET:-10.77.10.0/24}
+    networks:
+      agent:
+        aliases:
+          - ${ID_HOST}
+          - ${AI_HOST}
+
+  agent:
+    profiles: ["agent"]
+    build: ./agents
+    restart: "no"
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    tmpfs:
+      - /tmp:size=16m
+    environment:
+      ISSUER: https://${ID_HOST}/realms/slatff
+      GATEWAY: https://${AI_HOST}/gateway/v1
+      # The key is a file in a volume only this container mounts. No Keychain in a container.
+      AGENT_KEY_STORE: file
+      # The sign-in happens outside; the agent gets the user's access token on standard input.
+      USER_TOKEN: stdin
+      ID_HOST: ${ID_HOST}
+      AI_HOST: ${AI_HOST}
+      MEET_HOST: ${MEET_HOST}
+      FILES_HOST: ${FILES_HOST}
+    volumes:
+      - agent-key:/home/agent/.config/slatff-agent
+    networks:
+      - agent
+
+networks:
+  agent:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${AGENT_SUBNET:-10.77.10.0/24}
+
+volumes:
+  agent-key:

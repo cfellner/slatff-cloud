@@ -1,5 +1,5 @@
 # Fake Keycloak on :9001 (JWKS + RFC 8693 token exchange) and fake OpenAI-compatible model on :9002
-import json, asyncio, time, uuid
+import json, asyncio, os, time, uuid
 from aiohttp import web
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -24,7 +24,8 @@ def dpop_jkt(r):
     h = jwt.get_unverified_header(proof)
     c = jwt.decode(proof, jwt.PyJWK(h["jwk"], algorithm=h["alg"]).key, algorithms=[h["alg"]], options={"verify_aud": False})
     assert h["typ"] == "dpop+jwt" and c["htm"] == "POST" and c["htu"].endswith("/protocol/openid-connect/token")
-    j = h["jwk"]; canon = json.dumps({"e": j["e"], "kty": j["kty"], "n": j["n"]}, separators=(",", ":"), sort_keys=True)
+    j = h["jwk"]; members = ("crv", "kty", "x", "y") if j["kty"] == "EC" else ("e", "kty", "n")
+    canon = json.dumps({m: j[m] for m in members}, separators=(",", ":"), sort_keys=True)
     return base64.urlsafe_b64encode(hashlib.sha256(canon.encode()).digest()).rstrip(b"=").decode()
 def user_token(lifetime=60, jkt=None):
     now = int(time.time())
@@ -33,6 +34,23 @@ def user_token(lifetime=60, jkt=None):
     if jkt:
         c["cnf"] = {"jkt": jkt}
     return jwt.encode(c, key, algorithm="RS256", headers={"kid":"k1"})
+# RFC 7662 introspection, as the gateway uses it with TOKEN_CHECK=introspect: the token must
+# carry this realm's signature, not be expired, and its user's session must not have been ended.
+INTRO = {"calls": 0, "ended": set()}
+async def introspect(r):
+    f = await r.post(); INTRO["calls"] += 1
+    if f.get("client_id") != "model-gateway" or f.get("client_secret") != "test-secret":
+        return web.json_response({"error":"invalid_client"}, status=401)
+    try:
+        c = jwt.decode(f.get("token",""), pub, algorithms=["RS256"], options={"verify_aud": False})
+    except Exception:
+        return web.json_response({"active": False})
+    if c.get("sub") in INTRO["ended"]:
+        return web.json_response({"active": False})
+    return web.json_response(dict(c, active=True))
+async def intro_test(r):
+    if r.query.get("end"): INTRO["ended"].add(r.query["end"])
+    return web.json_response({"calls": INTRO["calls"]})
 async def device(r):
     f = await r.post()
     if f.get("client_id") != "ide-bridge":
@@ -41,6 +59,8 @@ async def device(r):
         "verification_uri_complete":"http://127.0.0.1:9001/device?user_code=ABCD-EFGH","expires_in":60,"interval":1})
 async def revoke(r):
     DEV["revoked"] = True; return web.json_response({"ok": True})
+async def reset(r):
+    DEV.update(polls=0, revoked=False, jkt=None); return web.json_response({"ok": True})
 async def token(r):
     f = await r.post()
     if f.get("grant_type") == "urn:ietf:params:oauth:grant-type:device_code":
@@ -77,9 +97,19 @@ async def token(r):
          "preferred_username":s.get("preferred_username"),"roles":s.get("roles",[])}
     return web.json_response({"access_token": jwt.encode(t, key, algorithm="RS256", headers={"kid":"k1"}),
                               "token_type":"Bearer","expires_in":t["exp"]-now})
-async def models(r): return web.json_response({"object":"list","data":[{"id":"llama3.2:1b"},{"id":"llama3.2:3b"},{"id":"secret-model"}]})
+# Locked model: with MODEL_KEY set, the fake model answers only requests that carry that key,
+# like a model server started with an API key. SEEN records what callers presented.
+MODEL_KEY = os.environ.get("MODEL_KEY", ""); SEEN = {"auth": []}
+def locked(r):
+    a = r.headers.get("Authorization", ""); SEEN["auth"].append(a)
+    return bool(MODEL_KEY) and a != f"Bearer {MODEL_KEY}"
+async def seen(r): return web.json_response({"only_key": all(a == f"Bearer {MODEL_KEY}" for a in SEEN["auth"] if a), "n": len(SEEN["auth"])})
+async def models(r):
+    if locked(r): return web.json_response({"error": "invalid api key"}, status=401)
+    return web.json_response({"object":"list","data":[{"id":"llama3.2:1b"},{"id":"llama3.2:3b"},{"id":"secret-model"}]})
 async def chat(r):
-    b = await r.json()
+    if locked(r): return web.json_response({"error": "invalid api key"}, status=401)
+    b = await r.json(); SEEN["body"] = b
     if b.get("stream"):
         resp = web.StreamResponse(headers={"Content-Type":"text/event-stream"}); await resp.prepare(r)
         for w in ["Hel","lo"]:
@@ -92,9 +122,11 @@ async def main():
     a=web.Application(); a.router.add_get("/realms/slatff/protocol/openid-connect/certs",certs)
     a.router.add_post("/realms/slatff/protocol/openid-connect/token",token)
     a.router.add_post("/realms/slatff/protocol/openid-connect/auth/device",device)
+    a.router.add_post("/realms/slatff/protocol/openid-connect/token/introspect",introspect)
+    a.router.add_get("/test/introspect",intro_test)
     a.router.add_get("/test/jkt",last_token)
-    a.router.add_post("/test/revoke",revoke)
-    b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat)
+    a.router.add_post("/test/revoke",revoke); a.router.add_post("/test/reset",reset)
+    b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat); b.router.add_get("/test/seen",seen); b.router.add_get("/test/last-body", lambda r: web.json_response(SEEN.get("body")))
     for app,port in ((a,9001),(b,9002)):
         rn=web.AppRunner(app); await rn.setup(); await web.TCPSite(rn,"127.0.0.1",port).start()
     await asyncio.Event().wait()
