@@ -11,20 +11,30 @@ Keycloak 26.8 preview features `token-exchange-delegation` and `parameterized-sc
 
 ## Flow
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant K as Keycloak
+    participant A as Agent program
+    participant G as Model gateway
+    U->>K: Signs in and approves<br/>the agent
+    K-->>A: User token<br/>with may_act
+    A->>K: Signs in as<br/>research-agent
+    K-->>A: Agent token
+    A->>K: Token exchange
+    K-->>A: Delegated token:<br/>user in sub, agent in act
+    A->>G: Request with the<br/>delegated token
+    Note over G: Checks roles and<br/>policy.json "agents"
 ```
-user signs in to agent-console, scope delegation:client:research-agent
-  Keycloak: consent screen "Allow research-agent to act on your behalf?"
-  Keycloak: research-agent has the "delegate" permission (fine-grained admin permissions v2)
-  -> user token with may_act {sub: agent's service account, client_id: research-agent}
-agent signs in as itself: client credentials, private_key_jwt (key in the Mac's Keychain)
-  -> agent token
-agent -> Keycloak: token exchange, subject_token = user token, actor_token = agent token
-  -> delegated token: sub = user, act = {sub, client_id: research-agent}, aud model-gateway,
-     roles = user's roles limited to ai-user, 120 s, no refresh token
-agent -> model gateway with the delegated token
-  gateway: user's roles allow the model AND policy.json "agents" allows it for this agent
-  audit: "user": "alice", "act": ["research-agent"]
-```
+
+1. The user signs in through the client `agent-console`, scope `delegation:client:research-agent`. Keycloak shows the consent screen "Allow research-agent to act on your behalf?". `research-agent` has the "delegate" permission (fine-grained admin permissions v2).
+2. Keycloak issues a user token with `may_act` {sub: agent's service account, client_id: research-agent}.
+3. The agent program (`agents/agent.py`) signs in as itself, as `research-agent`: client credentials, `private_key_jwt` (key in the Mac's Keychain).
+4. Keycloak issues the agent token.
+5. Token exchange: `subject_token` = user token, `actor_token` = agent token.
+6. Delegated token: `sub` = user, `act` = {sub, client_id: research-agent}, `aud` model-gateway, roles = user's roles limited to ai-user, 120 s, no refresh token.
+7. The agent calls the model gateway with the delegated token. The gateway allows it only if the user's roles allow the model AND policy.json "agents" allows it for this agent. Audit: `"user": "alice", "act": ["research-agent"]`.
 
 | Part | Here |
 |---|---|

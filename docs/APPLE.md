@@ -4,23 +4,24 @@ One Keycloak account from Apple Business to the Mac login window to the AI gatew
 Status: built, not run yet. See [TESTING.md](TESTING.md). Short forms (SSF, CAEP, RISC):
 [GLOSSARY.md](GLOSSARY.md).
 
+```mermaid
+flowchart TD
+    AB["Apple Business /<br/>Apple School Manager"]
+    JF["Jamf"]
+    MAC["Mac"]
+    BR["IDE bridge, agents,<br/>model gateway<br/>(steps 6 to 10)"]
+    KC(["Keycloak"])
+    AB -->|"Assigned to the MDM, or<br/>user-approved enrolment"| JF
+    JF -->|"Profiles and apps"| MAC
+    MAC --> BR
+    AB <-->|"Sign-in at Keycloak,<br/>Shared Signals to Apple"| KC
+    MAC -->|"Platform SSO"| KC
 ```
-Apple Business / Apple School Manager
-  federated authentication: Managed Apple Accounts sign in with Keycloak (OIDC)
-  Shared Signals: Keycloak tells Apple about revoked sessions, changed credentials,
-  disabled accounts (SSF transmitter, legacy SSE CAEP profile)
-        |
-        |  device assigned to the MDM (Automated Device Enrolment), or user-approved enrolment
-        v
-Jamf: Weblogin SSO app, Platform SSO profile, associated domain, IDE bridge settings
-        |
-        v
-Mac: Platform SSO with Keycloak (University of Oslo extension), Secure Enclave key,
-     macOS 27 login window and web-based sign-in
-        |
-        v
-IDE bridge (DPoP), agents, model gateway: steps 6 to 10
-```
+
+- Apple Business / Apple School Manager: federated authentication, Managed Apple Accounts sign in with Keycloak (OIDC). Shared Signals: Keycloak tells Apple about revoked sessions, changed credentials and disabled accounts (SSF transmitter, legacy SSE CAEP profile).
+- Jamf: device assigned to the MDM (Automated Device Enrolment), or user-approved enrolment. Weblogin SSO app, Platform SSO profile, associated domain, IDE bridge settings.
+- Mac: Platform SSO with Keycloak (University of Oslo extension), Secure Enclave key, macOS 27 login window and web-based sign-in.
+- IDE bridge (DPoP), agents, model gateway: steps 6 to 10.
 
 | Part | Here | Status |
 |---|---|---|
