@@ -8,11 +8,8 @@ signed-in user. Same policy and audit as the browser chat.
 IDEs send a fixed API key or none. Keycloak access tokens last 5 minutes. The bridge runs on
 the developer's computer, signs in once and adds a fresh user token to every request.
 
-```mermaid
-flowchart LR
-    IDE[IDE] -->|"127.0.0.1:11435<br/>local key"| B[ide-bridge]
-    B -->|"https://&lt;AI_HOST&gt;/gateway/v1"| G[Gateway]
-    G --> M[Model]
+```
+IDE -> 127.0.0.1:11435 (local key) -> ide-bridge -> https://<AI_HOST>/gateway/v1 -> gateway -> model
 ```
 
 - Sign-in: device code (RFC 8628) with PKCE, Keycloak client `ide-bridge` (public).
