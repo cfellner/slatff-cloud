@@ -1,10 +1,11 @@
 # SLATFF.Cloud
 
-Self-hosted identity in front of AI, files and meetings for a small business. Keycloak decides
-who may use which model; a gateway enforces it at the model and logs every decision.
+A place to learn how open identity standards keep an organisation, not the AI vendor, in control
+of who and what may use AI. Self-hosted, built on Keycloak: Keycloak decides who may use which
+model; a gateway enforces it at the model and logs every decision.
 
-Proof of concept (PoC) by Christoph Fellner. It shows that these standards work together,
-tested on one Mac. Not for production.
+Proof of concept (PoC) by Christoph Fellner, built to explore and to share what was learned. It
+shows that these standards work together, tested on one Mac. Not for production.
 
 Ideas, design decisions and testing: Christoph Fellner. Code, scripts and documentation: written
 with an AI assistant. Details: [docs/PROVENANCE.md](docs/PROVENANCE.md#how-it-was-made).
