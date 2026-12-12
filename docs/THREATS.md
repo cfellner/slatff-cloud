@@ -39,7 +39,7 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 
 ### IDE bridge review (11 Dec 2026)
 
-Found in a review of `ide-bridge/bridge.py`. Fixed in code, each still to be confirmed on a Mac ([TESTING.md](TESTING.md)):
+Found in a review of `ide-bridge/bridge.py`. Fixed in code. Confirmed so far: the `security -i` path (macOS job in CI and one Mac, 12 Dec 2026). The other Mac checks are open in [TESTING.md](TESTING.md):
 
 | Finding | Change |
 |---|---|
@@ -51,7 +51,7 @@ Found in a review of `ide-bridge/bridge.py`. Fixed in code, each still to be con
 | `agent install` without the Command Line Tools: install dialog at every start | Refused; the agent restarts after a crash only |
 | Uninstall left settings, log and three Keychain items | `bridge.py uninstall --all` |
 
-Still open from the same review: non-extractable DPoP key (row 9); hand-written RSA (not production cryptography, [PASSKEYS-DPOP.md](PASSKEYS-DPOP.md)); port 443 published on all addresses during a demo (`PUBLISH_IP`, [NETWORK.md](NETWORK.md)).
+Since 12 Dec 2026 the DPoP key can live in the Secure Enclave (optional, row 9). Still open from the same review: the software key stays the default; hand-written RSA for that default key (not production cryptography, [PASSKEYS-DPOP.md](PASSKEYS-DPOP.md)); port 443 published on all addresses during a demo (`PUBLISH_IP`, [NETWORK.md](NETWORK.md)).
 
 ## Cryptography (added 3 Dec 2026)
 
@@ -69,7 +69,8 @@ RSA or elliptic curves has been published. What this PoC uses:
 | TLS certificate | Let's Encrypt; key type by `TLS_KEY_TYPE` (Caddy's default P-256; P-384 on the test stack since 5 Dec 2026). RSA 2048 in local mode | Classical | `scripts/mac-cert-key.sh p384` (or `rsa4096`) sets `TLS_KEY_TYPE` and requests new certificates. Run live 5 Dec 2026 (P-384); the rollback path has not been exercised. Post-quantum certificates wait on public CAs and browsers |
 | Keycloak tokens | RS256, RSA 2048 | Classical | Three steps that need no new algorithm: see "Tokens without waiting for new signatures" below. Keycloak 26.8 cannot sign with ML-DSA |
 | Agent key | RSA 2048, RS256 | Classical | New key: delete the stored key, run step 10 again |
-| Passkeys, DPoP | P-256, ES256 | Classical, and a 256-bit curve | Passkeys: set by devices and browsers (WebAuthn). DPoP key of the IDE bridge: could move to P-384, not done |
+| Passkeys | P-256, ES256 | Classical, and a 256-bit curve | Set by devices and browsers (WebAuthn) |
+| DPoP key of the IDE bridge | Default: RSA 2048, RS256 (software key). Optional: P-256, ES256 in the Secure Enclave | Classical | P-256 is the key type the helper uses in the Secure Enclave; other key types were not looked at. The hardware-bound key therefore sits on a 256-bit curve |
 | Model fingerprint | SHA-256 | Hash | Not part of this warning |
 
 - Recorded traffic that is decrypted later is the part a deployment can address today: the key
@@ -79,7 +80,7 @@ RSA or elliptic curves has been published. What this PoC uses:
   realm can change algorithm without a code change.
 - 256-bit curves (P-256, Ed25519) are the weakest point by the published reading of the US
   guidance, which names RSA 3072 and P-384 as stopgaps. So the realm key stays RSA and is not
-  moved to ES256 or EdDSA. Passkeys and DPoP here use P-256.
+  moved to ES256 or EdDSA. Passkeys here use P-256, and so does the optional Secure Enclave key of the IDE bridge.
 - An ML-DSA signature is over 3 KB, so a token grows past 4 KB. Header size limits at Caddy,
   Open WebUI and the gateway are untested with tokens of that size.
 - Changing to another classical algorithm is not a fix. It is practice for the day a
@@ -140,6 +141,7 @@ once token signing is merged. The gateway's token library (PyJWT) would need ML-
 ## Checked and fine
 
 - Git history: no private keys, tokens, secrets, LAN addresses or real host names.
+- 12 Dec 2026: GitHub secret scanning reports no secrets. CodeQL (default setup) runs on every change; its two findings so far are closed (one in a test stand-in, dismissed; one missing TLS minimum version, fixed). A clean scan is one layer, not proof.
 - `.env` and `backups/` are mode 600 and ignored by git; secrets are generated randomly.
 - Keycloak 26.8.2 is the current release ([release notes](https://www.keycloak.org/2026/11/keycloak-2682-released), 5 Nov 2026,
   33 security fixes per [Keycloak Advisory Watch](https://buttondown.com/keycloak-advisory-watch/archive/keycloak-security-fixes-in-2682-8042/)).

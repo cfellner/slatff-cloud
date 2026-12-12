@@ -1,8 +1,9 @@
 # Agents acting for a user (step 10)
 
 An agent works for a signed-in user. Every token it uses says who the user is (`sub`) and which
-agent is acting (`act`). The agent can never do more than the user may, and never more than the
-agent may. The user approves the agent at sign-in, and an admin can stop it.
+agent is acting (`act`). The agent gets only what both allow: what the user may do and what the agent itself is
+permitted. If either says no, the request is refused. The user approves the agent at sign-in,
+and an admin can stop it.
 
 Standards: RFC 8693 Token Exchange with `actor_token` and the `act` claim; RFC 7523 client
 authentication with a private key (`private_key_jwt`); RFC 7636 PKCE; RFC 8252 loopback redirect.
@@ -30,7 +31,7 @@ sequenceDiagram
 
 1. The user signs in through the client `agent-console`, scope `delegation:client:research-agent`. Keycloak shows the consent screen "Allow research-agent to act on your behalf?". `research-agent` has the "delegate" permission (fine-grained admin permissions v2).
 2. Keycloak issues a user token with `may_act` {sub: agent's service account, client_id: research-agent}.
-3. The agent program (`agents/agent.py`) signs in as itself, as `research-agent`: client credentials, `private_key_jwt` (key in the Mac's Keychain).
+3. The agent program (`agents/agent.py`) signs in as itself, as `research-agent`: client credentials, `private_key_jwt`. The agent's key is in the Mac's Keychain. The Secure Enclave key of 12 Dec 2026 belongs to the IDE bridge, not to this agent.
 4. Keycloak issues the agent token.
 5. Token exchange: `subject_token` = user token, `actor_token` = agent token.
 6. Delegated token: `sub` = user, `act` = {sub, client_id: research-agent}, `aud` model-gateway, roles = user's roles limited to ai-user, 120 s, no refresh token.
@@ -90,15 +91,15 @@ re-check the permission at the exchange, and the gateway does not check sessions
 
 ## Limits
 
-- The demo agent runs as a script with the user's rights. Experimental containment:
-  [AGENT-SANDBOX.md](AGENT-SANDBOX.md) (experimental).
+- The demo agent runs as a script with the user's rights. To contain it, run it in its own
+  container: [AGENT-SANDBOX.md](AGENT-SANDBOX.md) (experimental).
 - Keycloak preview features: not for production.
 - One hop. An agent cannot hand the work to a second agent for the same user with a nested
   `act` (A, then B). Keycloak nests `act` only when the actor token itself carries one, and a
   sign-in can ask for one `delegation:client` scope only. Agents also cannot call tools through
   the gateway (step 5), because standard token exchange refuses subject tokens with `act`.
 - Consent is not stored: the user approves on every sign-in.
-- The private key is a Keychain item, not in the Secure Enclave, and not deployed by MDM yet.
+- The agent's private key is a Keychain item, not in the Secure Enclave, and not deployed by MDM yet. The IDE bridge has an optional Secure Enclave key ([IDE-BRIDGE.md](IDE-BRIDGE.md#hardware-bound-key-macos-12-dec-2026)); the agent does not.
 - No revocation signal to the gateway (no Shared Signals / CAEP); short token lifetimes limit the window.
 - The agent's identity is a Keycloak client. Not covered: agent registration by the agent itself,
   workload identity (WIMSE, SPIFFE), attestation of where the agent runs.

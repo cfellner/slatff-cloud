@@ -90,10 +90,13 @@ flowchart TD
 | Jitsi (`--profile meet`) | Meetings | Experimental ([docs](docs/MEET.md)) |
 | Cloudflare tunnel (`--profile tunnel`) | Remote access | Not run yet ([docs](docs/REMOTE-ACCESS.md)) |
 | App-to-app (ID-JAG) | App A gets app B access for the user; the identity provider (IdP) decides (IETF draft) | Live 25 Nov 2026, Keycloak 26.8.2 ([docs](docs/APP-TO-APP.md)) |
-| Passkeys and DPoP | Passwordless sign-in; IDE bridge tokens bound to a key (RFC 9449) | Tested 26 Nov 2026 ([docs](docs/PASSKEYS-DPOP.md)) |
+| Passkeys and DPoP | Passwordless sign-in; IDE bridge tokens bound to a key (RFC 9449) | Tested 26 Nov 2026. Optional: the bridge's key in the Secure Enclave, live 12 Dec 2026 ([docs](docs/PASSKEYS-DPOP.md)) |
 | Agents acting for a user | Token names user and agent (`act`); gateway checks both; kill switch | Live 26 Nov 2026, Keycloak 26.8.2, one hop ([docs](docs/AGENTS.md)) |
 | Platform SSO | Mac sign-in through Keycloak (University of Oslo extension) | Keycloak side built, not run; Mac side not built ([docs](docs/PLATFORM-SSO.md)) |
 | Apple Business / School Manager | Managed Apple Accounts sign in with Keycloak; Shared Signals to Apple | Built, not run yet ([docs](docs/APPLE.md)) |
+| AI security controls (experimental) | Locked model, model fingerprint, prompt scanner, passkey-only models, token check by introspection | Partly run live, 28 Nov and 5 Dec 2026 ([docs](docs/AI-SECURITY.md)) |
+| Agent in its own container (experimental) | The demo agent on a closed network that reaches Keycloak's token endpoint and the gateway only | Run live 5 Dec 2026 ([docs](docs/AGENT-SANDBOX.md)) |
+| AI tools on the Mac (experimental) | Find AI tools with osquery, limit them with Santa | Offline test only, not run on a Mac ([docs](docs/ENDPOINT.md)) |
 
 Only what is ticked in [docs/TESTING.md](docs/TESTING.md) counts as working.
 
@@ -150,7 +153,7 @@ The AI access part is not new. Maintained projects cover it:
 | [openDesk](https://www.opendesk.eu) | Sovereign workplace (Nextcloud, video, chat) with Keycloak in Univention Nubus; openDesk Edu adds Open WebUI with Ollama | Open source |
 
 These were reviewed after the gateway here was built. This PoC keeps its own gateway small
-(about 400 lines of Python) so the split is easy to follow: Keycloak decides, the gateway
+(about 650 lines of Python) so the split is easy to follow: Keycloak decides, the gateway
 enforces and logs. For production, use a maintained gateway. Running agentgateway in front of
 the same Keycloak is planned as step 12.
 

@@ -29,7 +29,8 @@ behalf, audit. Each part uses an open standard, so it can be replaced.
 | [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252) OAuth for native apps | Agent sign-in in the browser with a loopback redirect (127.0.0.1) | Tested 26 Nov 2026 |
 | [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628) Device Authorization Grant | IDE bridge sign-in | Tested 25 Nov 2026 |
 | [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009) Token Revocation | IDE bridge logout ends the session | Tested 25 Nov 2026 |
-| [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) DPoP | IDE bridge tokens bound to a key; gateway checks the proof | Tested 26 Nov 2026 (Xcode through the bridge; key in Keychain, not Secure Enclave) |
+| [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662) Token Introspection | Experimental: the gateway asks Keycloak whether a token is active (`TOKEN_CHECK=introspect`) | Run live 5 Dec 2026 with a client token and with the agent; DPoP-bound tokens open ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#token-check-by-introspection-experimental)) |
+| [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449) DPoP | IDE bridge tokens bound to a key; gateway checks the proof | Tested 26 Nov 2026 (Xcode through the bridge, key in the Keychain). Optional Secure Enclave key (ES256): live 12 Dec 2026 ([IDE-BRIDGE.md](IDE-BRIDGE.md#hardware-bound-key-macos-12-dec-2026)) |
 | [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) JWK Thumbprint | Key binding in DPoP (`cnf.jkt`) and the agent's key id | Tested 26 Nov 2026 (with DPoP and step 10) |
 | [WebAuthn](https://www.w3.org/TR/webauthn/) / FIDO2 passkeys | People sign in without a password | Tested 26 Nov 2026 (Touch ID in Safari, Apple Passwords) |
 | [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) JWT Authorization Grant | App B redeems the ID-JAG (Keycloak receiver) | Tested 25 Nov 2026 |

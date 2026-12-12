@@ -11,7 +11,7 @@ infrastructure, interactions). Threat list to map against:
 
 | Layer | Question | In this repository | Status | Open-source projects for more |
 |---|---|---|---|---|
-| Identities | Who is asking, for whom, and may they? | Keycloak roles per model, passkeys, DPoP, agent with `act` claim, kill switch, audit | Live, see [TESTING.md](TESTING.md) | [SPIFFE/SPIRE](https://spiffe.io) for workload identity |
+| Identities | Who is asking, for whom, and may they? | Keycloak roles per model, passkeys, DPoP (optional Secure Enclave key for the IDE bridge), agent with `act` claim, kill switch, audit | Live, see [TESTING.md](TESTING.md) | [SPIFFE/SPIRE](https://spiffe.io) for workload identity |
 | Identities | Did the person sign in with a passkey? | Per-model passkey requirement at the gateway ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#passkey-required-for-a-model-experimental)) | Offline tests. Keycloak side not run | |
 | Infrastructure | Can the model be reached around the controls? | Locked model: the model server only accepts the gateway's key ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#locked-model-experimental)) | Run live 28 Nov 2026 (container mode) | [Trivy](https://trivy.dev), [Falco](https://falco.org) |
 | Models | Is this the model we approved, unmodified? | Pinned SHA-256, checked by the gateway before serving ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#model-fingerprint-experimental)) | Run live 28 Nov 2026 (container mode) | [OpenSSF Model Signing](https://github.com/sigstore/model-transparency) for signatures |
@@ -27,7 +27,7 @@ infrastructure, interactions). Threat list to map against:
 "Offline tests" means the control is proven against stand-ins in `model-gateway/tests/run.sh`,
 not on the running stack. Only ticked boxes in [TESTING.md](TESTING.md) count as working.
 
-## Still open on this branch
+## Still open
 
 1. Run each new control live (boxes in TESTING.md).
 2. Passkey: find out what Keycloak puts in `amr` for a passkey sign-in, and whether an agent's

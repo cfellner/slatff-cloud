@@ -84,3 +84,7 @@ Each `scripts/mac-step*.sh` writes its output to `logs/`.
 | `mac-step9-passkeys-dpop.sh` | passkeys for people, DPoP for the IDE bridge |
 | `mac-step10-agents.sh` | agent key, clients, gateway update, demo with kill switch |
 | `mac-step11-apple.sh` | Platform SSO (Keycloak side) and Apple Business / School Manager federation |
+
+The experimental parts have their own scripts (`mac-locked-model.sh`, `mac-scanner-check.sh`,
+`mac-introspect-check.sh`, `mac-agent-sandbox.sh`, `mac-crypto-check.sh`, `mac-cert-key.sh`,
+`kc-rotate-keys.sh`, `mac-garak.sh`): see [AI-SECURITY.md](AI-SECURITY.md).

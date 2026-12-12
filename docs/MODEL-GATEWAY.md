@@ -119,7 +119,7 @@ sign-in step, and whether the claim survives the token exchange for an agent. No
 - Labels are text markers. Unlabelled content is not checked.
 - Role changes apply with the next token (5 min default), not instantly.
 - Trusts Keycloak signing keys fetched over HTTPS.
-- A minimal gateway written for this PoC, about 400 lines of Python. Maintained gateways cover
+- A minimal gateway written for this PoC, about 650 lines of Python. Maintained gateways cover
   the same checks and more: [agentgateway](https://agentgateway.dev) (open source) and
   [LiteLLM](https://docs.litellm.ai) (SSO and audit logs in its paid Enterprise edition). See
   [README, Related projects](../README.md#related-projects).
@@ -140,8 +140,6 @@ Prediction, in stages: log metadata per request (task type, tokens, latency, mod
 text) → rule-based tiers → outcome signals (ratings, regenerations, shadow evaluation) → small
 classifier per task type with a confidence threshold. Pays off once a paid cloud model sits
 next to the local ones.
-
-Next: [DELEGATION.md](DELEGATION.md).
 
 ## Token check by introspection (experimental)
 
@@ -166,3 +164,5 @@ another key is refused because Keycloak says it is not active.
 
 Keycloak's answer for an exchanged agent token carries `act` (seen live 5 Dec 2026). Open: its
 answer for a DPoP-bound token (is `cnf` in it), which the DPoP check needs.
+
+Next: [DELEGATION.md](DELEGATION.md).

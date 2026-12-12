@@ -4,6 +4,7 @@ Proof of concept, no releases yet. Newest first. Each line is one pull request o
 
 ## December 2026
 
+- 12 Dec: Docs review after the merges: unclear sentences, stale statements, the hardware-bound key on every page that mentions the bridge's key. Endpoint test in CI.
 - 12 Dec: Hardware-bound key run live on a Mac: sign-in at Keycloak and Xcode, `"dpop": true` in the gateway audit.
 - 12 Dec: Experimental parts added, each with its test status in [docs/TESTING.md](docs/TESTING.md): AI security controls ([docs/AI-SECURITY.md](docs/AI-SECURITY.md)), endpoint checks, agent in its own container, token check by introspection, optional DPoP key in the Secure Enclave.
 - 12 Dec: README opening: a place to learn, in line with the talk.
