@@ -42,6 +42,15 @@ jobs:
         run: |
           ./scripts/bootstrap.sh --local
           echo '127.0.0.1 id.slatff.test ai.slatff.test meet.slatff.test files.slatff.test' | sudo tee -a /etc/hosts
+      - name: Every image tag in the compose file exists
+        run: |
+          docker compose --profile '*' config --format json > /tmp/compose.json
+          python3 -c "import json; [print(s['image']) for s in json.load(open('/tmp/compose.json'))['services'].values() if 'build' not in s]" | sort -u > /tmp/images.txt
+          cat /tmp/images.txt
+          test -s /tmp/images.txt
+          while read -r image; do
+            docker manifest inspect "$image" > /dev/null || { echo "MISSING: $image"; exit 1; }
+          done < /tmp/images.txt
       - name: Start the core
         run: docker compose up -d --build
       - name: Keycloak answers over HTTPS with the local certificate
