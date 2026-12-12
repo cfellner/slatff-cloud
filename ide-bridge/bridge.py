@@ -34,6 +34,7 @@ Python 3.9+ standard library only. Commands:
   python3 bridge.py config      effective settings and their source (MDM, environment, config file)
   python3 bridge.py agent install | uninstall | status    macOS LaunchAgent
   python3 bridge.py uninstall --all   end the session; remove the stored secrets, agent, settings and log
+  python3 bridge.py hardware-key enable | disable | status    macOS: DPoP key in the Secure Enclave
   python3 bridge.py selftest-store   check the secret store on this computer (used by CI)
 """
 import base64
@@ -82,7 +83,8 @@ MANAGED_DOMAIN = "cloud.slatff.ide-bridge"
 # managed preference key -> (config key, environment variable)
 MANAGED_KEYS = {"Issuer": ("issuer", "SLATFF_ISSUER"), "Gateway": ("gateway", "SLATFF_GATEWAY"),
                 "ClientID": ("client_id", "SLATFF_CLIENT_ID"), "Port": ("port", "SLATFF_BRIDGE_PORT"),
-                "IDE": ("ide", "SLATFF_IDE"), "DPoP": ("dpop", "SLATFF_DPOP")}
+                "IDE": ("ide", "SLATFF_IDE"), "DPoP": ("dpop", "SLATFF_DPOP"),
+                "DPoPKey": ("dpop_key", "SLATFF_DPOP_KEY")}
 
 
 def load_managed():
@@ -359,6 +361,10 @@ LOCAL_KEY = None          # set in serve()
 # key sits in the same store as the token. It protects a token that leaves this computer, not
 # against malware running as this user (docs/THREATS.md).
 DPOP = (SOURCES["dpop"][0] or "on").lower() != "off"     # MDM, environment or config; default on
+# Where the DPoP key lives: "software" (the RSA key above, in the secret store) or
+# "secure-enclave" (macOS: a P-256 key that cannot leave this Mac; `hardware-key enable`).
+DPOP_KEY = (SOURCES["dpop_key"][0] or "software").lower()
+HARDWARE = DPOP_KEY == "secure-enclave"
 _SMALL_PRIMES = [p for p in range(3, 2000, 2) if all(p % q for q in range(3, int(p ** 0.5) + 1, 2))]
 
 
@@ -404,6 +410,70 @@ def _int_bytes(i):
     return i.to_bytes((i.bit_length() + 7) // 8, "big")
 
 
+# --- Hardware-bound DPoP key (macOS Secure Enclave) --------------------------------------
+# A small Swift helper (se-helper/slatff-se.swift) holds a P-256 key inside the Secure Enclave
+# and signs for the bridge. The bridge stores only an encrypted reference that works on this
+# Mac alone, so a copied token and a copied store are useless on another computer. Software
+# running as this user on this Mac can still ask for signatures while it runs here.
+# If the setting says secure-enclave and the helper or the key is missing, the bridge stops
+# with a reason. It never goes back to the software key by itself.
+def se_helper_path():
+    return os.environ.get("SLATFF_SE_HELPER") or os.path.join(config_dir(), "slatff-se")
+
+
+def se_store():
+    return Store(account="dpop-key-se", name="dpop-key-se")
+
+
+class Enclave:
+    """One long-running helper process: a line with the data in, a line with the signature out."""
+
+    def __init__(self):
+        self.proc, self.pub, self.lock = None, None, threading.Lock()
+
+    def _start(self):
+        helper, blob = se_helper_path(), se_store().load()
+        if not os.path.exists(helper) or not blob:
+            raise RuntimeError("the DPoP key is set to secure-enclave, but the helper or the key is missing. "
+                               "Run: python3 bridge.py hardware-key enable")
+        self.proc = subprocess.Popen([helper, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, bufsize=1)
+        self.proc.stdin.write(blob + "\n")
+        self.proc.stdin.flush()
+        line = self.proc.stdout.readline().strip()
+        if not line:
+            reason = (self.proc.stderr.read() or "").strip()
+            self.proc = None
+            raise RuntimeError(f"the Secure Enclave helper did not accept the key ({reason or 'no reason given'}). "
+                               "A key works only on the Mac that created it. Run: python3 bridge.py hardware-key enable")
+        self.pub = json.loads(line)
+
+    def _ready(self):
+        if not self.proc or self.proc.poll() is not None:
+            self._start()
+
+    def public(self):
+        with self.lock:
+            self._ready()
+            return self.pub
+
+    def sign(self, data):
+        with self.lock:
+            for _ in (1, 2):                       # one restart if the helper went away
+                try:
+                    self._ready()
+                    self.proc.stdin.write(base64.b64encode(data).decode() + "\n")
+                    self.proc.stdin.flush()
+                    line = self.proc.stdout.readline().strip()
+                    if line and line != "error":
+                        return base64.urlsafe_b64decode(line + "=" * (-len(line) % 4))
+                except (BrokenPipeError, OSError):
+                    pass
+                self.proc = None
+            raise RuntimeError("the Secure Enclave helper does not answer")
+
+
+enclave = Enclave()
 _dpop_key = None
 
 
@@ -424,6 +494,9 @@ def dpop_key():
 
 
 def dpop_jwk():
+    if HARDWARE:
+        pub = enclave.public()
+        return {"crv": "P-256", "kty": "EC", "x": pub["x"], "y": pub["y"]}
     k = dpop_key()
     return {"kty": "RSA", "e": _b64u(_int_bytes(k["e"])), "n": _b64u(_int_bytes(k["n"]))}
 
@@ -439,12 +512,14 @@ def _rs256(k, data):
 def dpop_proof(method, url, access_token=None):
     """DPoP proof JWT for one request (RFC 9449 section 4)."""
     import hashlib
-    header = {"typ": "dpop+jwt", "alg": "RS256", "jwk": dpop_jwk()}
+    header = {"typ": "dpop+jwt", "alg": "ES256" if HARDWARE else "RS256", "jwk": dpop_jwk()}
     payload = {"jti": secrets.token_urlsafe(16), "htm": method, "htu": url.split("?")[0], "iat": int(time.time())}
     if access_token:
         payload["ath"] = _b64u(hashlib.sha256(access_token.encode()).digest())
     signing_input = (_b64u(json.dumps(header, separators=(",", ":")).encode()) + "." +
                      _b64u(json.dumps(payload, separators=(",", ":")).encode()))
+    if HARDWARE:
+        return signing_input + "." + _b64u(enclave.sign(signing_input.encode()))
     return signing_input + "." + _b64u(_rs256(dpop_key(), signing_input.encode()))
 
 
@@ -839,6 +914,11 @@ def keep_alive(interval=240):
 
 def serve():
     global LOCAL_KEY
+    if HARDWARE and DPOP:
+        try:
+            enclave.public()
+        except RuntimeError as e:
+            die(f"Cannot start: {e}")
     LOCAL_KEY = local_key()
     if access_token():
         print(f"Signed in as {_state['user']} (IDE label: {IDE}). Token store: {store.describe()}.")
@@ -986,10 +1066,10 @@ def uninstall(args):
             logout()
         except Exception as e:                     # Keycloak not reachable: still clean up locally
             print(f"Could not reach Keycloak to end the session ({e.__class__.__name__}); removing local data.")
-    for s in (store, key_store, Store(account="dpop-key", name="dpop-key")):
+    for s in (store, key_store, Store(account="dpop-key", name="dpop-key"), se_store()):
         s.delete()
-    print(f"Stored secrets removed ({store.describe()}): refresh token, local key, DPoP key.")
-    paths = [CONFIG_FILE, STAMP, os.path.join(config_dir(), "bridge.py")]
+    print(f"Stored secrets removed ({store.describe()}): refresh token, local key, DPoP keys.")
+    paths = [CONFIG_FILE, STAMP, os.path.join(config_dir(), "bridge.py"), os.path.join(config_dir(), "slatff-se")]
     if SYSTEM == "Darwin":
         org_plist = f"/Library/LaunchAgents/{AGENT_LABEL}.plist"
         if os.path.exists(org_plist):
@@ -1010,6 +1090,80 @@ def uninstall(args):
     except OSError:
         pass
     print("Done. The IDE setting (URL and key) is left in the IDE; remove it there.")
+
+
+def _set_dpop_key(value):
+    cfg = load_config()
+    cfg["dpop_key"] = value
+    os.makedirs(config_dir(), exist_ok=True)
+    with open(CONFIG_FILE, "w") as f:
+        json.dump(cfg, f, indent=2)
+
+
+def _end_session(why):
+    """The session is bound to the key in use. After a change of key it cannot be refreshed."""
+    if ISSUER and store.load():
+        print(why)
+        try:
+            logout()
+        except Exception as e:
+            print(f"Could not reach Keycloak ({e.__class__.__name__}); removing the local token.")
+            store.delete()
+
+
+def hardware_key(args):
+    """macOS: keep the DPoP key in the Secure Enclave, so it cannot be copied off this Mac."""
+    sub = args[0] if args else "status"
+    helper = se_helper_path()
+    test_helper = bool(os.environ.get("SLATFF_SE_HELPER"))
+    if SYSTEM != "Darwin" and not test_helper:
+        die("hardware-key is macOS only for now (Secure Enclave). Windows (TPM) is not built yet.")
+    if sub == "status":
+        print(f"DPoP key setting: {DPOP_KEY} ({SOURCES['dpop_key'][1]})")
+        print(f"helper: {helper if os.path.exists(helper) else 'not built'}")
+        if os.path.exists(helper):
+            r = subprocess.run([helper, "available"], capture_output=True, text=True)
+            print(f"Secure Enclave available to the helper: {r.stdout.strip() or 'no'}")
+        print(f"key reference stored: {'yes' if se_store().load() else 'no'}")
+        return
+    if "dpop_key" in _managed:
+        die(f"The DPoP key setting is set by your organisation (MDM) to {_managed['dpop_key']}.")
+    if sub == "enable":
+        if not test_helper:
+            src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "se-helper", "slatff-se.swift")
+            if not os.path.exists(src):
+                die(f"Helper source not found: {src}. Run this command from the repository copy of bridge.py.")
+            if subprocess.run(["xcode-select", "-p"], capture_output=True).returncode != 0:
+                die("Building the helper needs Apple's Command Line Tools. Install them with: xcode-select --install")
+            os.makedirs(config_dir(), exist_ok=True)
+            print("Building the Secure Enclave helper (about a minute the first time)...")
+            r = subprocess.run(["xcrun", "swiftc", "-O", src, "-o", helper], capture_output=True, text=True)
+            if r.returncode != 0:
+                die(f"The helper did not build:\n{r.stderr.strip()[-2000:]}")
+        r = subprocess.run([helper, "available"], capture_output=True, text=True)
+        if r.returncode != 0:
+            die("No Secure Enclave is available to the helper on this computer "
+                "(a virtual machine, or an Intel Mac without a T2 chip). Nothing changed.")
+        r = subprocess.run([helper, "create"], capture_output=True, text=True)
+        try:
+            made = json.loads(r.stdout)
+            blob = made["blob"]
+        except Exception:
+            die(f"The helper could not create a key: {r.stderr.strip() or r.stdout.strip()}. Nothing changed.")
+        _end_session("Ending the current session: it is bound to the old key.")
+        se_store().save(blob)
+        _set_dpop_key("secure-enclave")
+        print("DPoP key is now in the Secure Enclave of this Mac (P-256, ES256).")
+        print("Next: sign in again (bridge.py login), then restart the bridge or the agent.")
+        return
+    if sub == "disable":
+        _end_session("Ending the current session: it is bound to the hardware key.")
+        se_store().delete()
+        _set_dpop_key("software")
+        print("DPoP key setting is back to software. The key reference is removed; the key cannot be used again.")
+        print("Next: sign in again (bridge.py login), then restart the bridge or the agent.")
+        return
+    die("usage: bridge.py hardware-key enable | disable | status")
 
 
 def selftest_store():
@@ -1038,6 +1192,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if cmd == "uninstall":
         uninstall(sys.argv[2:])
+        sys.exit(0)
+    if cmd == "hardware-key":
+        hardware_key(sys.argv[2:])
         sys.exit(0)
     if not ISSUER or not GATEWAY:
         die("Not configured. Run: python3 bridge.py configure --issuer https://id.<domain>/realms/slatff "

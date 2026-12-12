@@ -1,5 +1,7 @@
 # SLATFF.Cloud
 
+> Parts marked experimental are newer work. One control per AI security layer, see [docs/AI-SECURITY.md](docs/AI-SECURITY.md). Only ticked boxes in [docs/TESTING.md](docs/TESTING.md) have run live.
+
 A place to learn how open identity standards keep an organisation, not the AI vendor, in control
 of who and what may use AI. Self-hosted, built on Keycloak: Keycloak decides who may use which
 model; a gateway enforces it at the model and logs every decision.
@@ -12,7 +14,8 @@ with an AI assistant. Details: [docs/PROVENANCE.md](docs/PROVENANCE.md#how-it-wa
 
 Try it on a test Mac or a virtual machine, not on a work computer: the IDE bridge is an unsigned
 script that uses the Keychain, and security tools may flag it. Known open issues:
-[docs/THREATS.md](docs/THREATS.md). Remove everything again: `python3 ide-bridge/bridge.py uninstall --all`.
+[docs/THREATS.md](docs/THREATS.md). Remove everything again:
+`python3 ide-bridge/bridge.py uninstall --all`.
 
 Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
 Short forms explained: [docs/GLOSSARY.md](docs/GLOSSARY.md).

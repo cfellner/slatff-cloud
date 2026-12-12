@@ -46,6 +46,41 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Live: BOARD-ONLY for ai-user, model outside policy, no token: all refused (23 Nov 2026)
 - [x] Open WebUI through the gateway; carol and alice in the audit by name (23 Nov 2026)
 - [x] Known gap confirmed: Ollama reachable directly from a container (23 Nov 2026)
+- [x] Offline gateway: 7 locked-model checks (model refuses calls without the key and with a user's token; the model never sees a user's token; wrong gateway key gives 502) (28 Nov 2026, branch `experimental/ai-security`)
+- [x] Locked model live, container mode (`mac-locked-model.sh`): model server refuses calls without the key and with a wrong key, has no port on the Mac; real chat through the gateway answered (158 ms, CPU); policy and missing-token refusals unchanged (28 Nov 2026, llama.cpp `server` image, Llama 3.2 1B Q4_K_M, branch `experimental/ai-security`)
+- [ ] Locked model: Ollama stopped, so no unlocked model server is left on the Mac
+- [x] Offline gateway: 23 AI security checks (passkey-only model with no, password and passkey sign-in; scanner blocks an access key and a private key, redacts email, card and IBAN, leaves an invalid card number, multi-part messages, audit without the secret; model fingerprint match, changed, restored, missing, unpinned) (28 Nov 2026, branch `experimental/ai-security`)
+- [x] Offline endpoint: 8 checks of `endpoint/compare.py` and the osquery query syntax (28 Nov 2026)
+- [x] Model fingerprint live: locked model run repeated with the model as a named file; the gateway hashed the file, it matched the pinned SHA-256 and the audit line carries `model_sha256`; direct calls, policy and missing-token refusals as before (28 Nov 2026 21:20, `mac-locked-model.sh`, branch `experimental/ai-security`)
+- [x] Prompt scanner live, by script: plain prompt answered, prompt with a test access key refused (403, names the type only), prompt with an email address answered after redaction; audit has the findings and neither value (28 Nov 2026, `mac-scanner-check.sh`, branch `experimental/ai-security`)
+- [ ] Prompt scanner in Open WebUI: a prompt with a test key refused in the chat window
+- [ ] Passkey requirement live: `kc-apply-passkey-amr.sh`; audit shows different `amr` for passkey and password; passkey-only model refused after a password sign-in
+- [ ] osquery query on a Mac; `compare.py` on its output
+- [ ] Santa: block rule and file-access policy on a Mac
+- [ ] `mac-garak.sh`: image builds, garak runs through the gateway, report saved
+- [ ] Locked model, native mode (`LOCKED_MODEL_MODE=native`, GPU)
+- [x] Offline agent network: 24 checks of the Caddy rules (`agents/tests/caddy-rules.sh`: discovery, token endpoint and gateway let through for the agent range; sign-in page, signing keys, admin console, other realm, chat workspace, other gateway paths, meetings, files refused; all let through for other addresses) (28 Nov 2026, Caddy 2.10.2 without the Cloudflare module, branch `experimental/ai-security`)
+- [x] Offline agent hand-over: sign-in outside writes the access token only; the agent runs the 20 demo checks with it; no token or kill-switch mode stops it (28 Nov 2026, `agents/tests/run.sh`)
+- [x] Offline gateway: 15 checks of the token check by introspection (answer remembered: three requests, one call; no token, expired, other audience and a token signed with another key refused; policy still applies; ended session refused after the cache time while the signature check still accepts it; Keycloak unreachable gives 503 and an audit line) (4 Dec 2026, branch `experimental/ai-security`)
+- [x] Introspection live (`mac-introspect-check.sh`): gateway switched to `TOKEN_CHECK=introspect`; no token refused; a valid token answered, twice (second answer remembered); the token revoked at Keycloak (RFC 7009) still worked right after and was refused after the 30 s cache time with "token not active at the identity provider"; audit shows each decision. One check failed because its made-up token was shorter than the gateway reads as a token; corrected afterwards (5 Dec 2026 13:11, Keycloak 26.8.2, client token of `gateway-selftest`, branch `experimental/ai-security`)
+- [x] Introspection live with the agent: gateway confirmed on `introspect`, agent demo run in the container, all 20 checks passed; Keycloak's answer carries `act` (audit: carol, `act` research-agent, allow for llama3.2:3b, deny for llama3.2:1b); the agent alone refused by policy; the user's own token and a tampered token refused as "not active at the identity provider" (5 Dec 2026 13:43, Keycloak 26.8.2)
+- [ ] Introspection live, still open: a user's session ended in Keycloak, next chat message refused within 30 s; IDE bridge token still shows `cnf`; the corrected made-up token check
+- [ ] Key rotation on a schedule (`kc-rotate-keys.sh RS256 3072` daily for a week): sign-in, IDE bridge, agent unaffected; old key providers removed
+- [ ] Network check ([NETWORK-CHECK.md](NETWORK-CHECK.md)): Wireshark 5.0 capture with process names; only Docker on port 11434; browser, IDE bridge and agent on the AI host
+- [x] Cryptography check (`mac-crypto-check.sh`): hybrid key exchange X25519MLKEM768 negotiated at Caddy for the id and ai hosts, also as the default offer; certificate key P-256 (Let's Encrypt, signed ecdsa-with-SHA384); realm signs with RS256 (5 Dec 2026, Caddy 2.11.9, OpenSSL 3.5.10 as client, branch `experimental/ai-security`)
+- [x] Certificate key at Caddy changed from P-256 to P-384: `mac-cert-key.sh p384` moved the old certificates aside, Let's Encrypt issued new ones for the id and ai hosts within about two minutes (5 Dec 2026, Caddy 2.11.9, branch `experimental/ai-security`)
+- [x] Workspace opened a week after sign-in (Open WebUI's own 4-week session, no Keycloak prompt): model request refused by the gateway, "a valid Keycloak token is required (no user token)"; browser accepted the new P-384 certificate (5 Dec 2026, carol, Safari)
+- [ ] Open WebUI session limited to 10 h (`JWT_EXPIRES_IN`, or admin panel on an existing installation): after that the workspace sends the user to Keycloak
+- [x] After the change to P-384: fresh sign-in through Keycloak as carol and as alice (private window), chat answered by llama3.2:3b through the gateway (5 Dec 2026, Safari)
+- [x] Stale workspace session: model refused until the user signed out and in again through Keycloak, then answered (5 Dec 2026, carol)
+- [x] Fingerprint control fails closed: a gateway still running with `MODEL_LOCK_REQUIRED=true` and no usable lock file refused with "model 'llama3.2:1b' has no pinned fingerprint" (5 Dec 2026, alice; found by accident after a branch switch, fixed by restarting the gateway)
+- [ ] After the change to P-384: IDE bridge and Platform SSO still work; rollback path of `mac-cert-key.sh` (not exercised)
+- [ ] Key rotation (`kc-rotate-keys.sh ES384`, then `back RS256`): chat, IDE bridge and agent still work after each
+- [x] Agent container live, checks only (`mac-agent-sandbox.sh check`): not root, no capabilities, no new privileges, read-only; no internet; no other container by name; discovery and token endpoint allowed; nine paths refused with 403; chat workspace and Keycloak still answer from the Mac. 24 of 25 passed; the one failure was a wrong expectation in the check (the model list needs no token), corrected afterwards (5 Dec 2026 12:10, Docker Desktop, branch `experimental/ai-security`)
+- [x] Agent container: check run again with the corrected script, all 28 lines passed, including "asks for a token before it answers a prompt" (401) (5 Dec 2026 13:04, branch `experimental/ai-security`)
+- [ ] Agent container: Ollama's port on the Mac tried by address, not only by name
+- [x] Agent container live, full run (`mac-agent-sandbox.sh`): key made in the container and registered next to the Keychain key; sign-in on the Mac as carol, access token handed over through a pipe; all 20 demo checks passed in the container (agent alone refused, user token alone refused, exchange without actor refused, delegated token 120 s with `act`, llama3.2:3b answered, llama3.2:1b refused for the agent, tampered token refused); audit names carol and research-agent (5 Dec 2026 13:05, Keycloak 26.8.2, branch `experimental/ai-security`)
+- [ ] Agent container: kill switch while the agent runs in the container (hand-over mode skips it)
 
 ## Knowledge demo
 
@@ -73,7 +108,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Offline: `bash ide-bridge/tests/run.sh` passes 40 checks incl. stable key, start without sign-in, managed settings (25 Nov 2026)
 - [x] Offline after the review of 11 Dec 2026: 53 checks pass on Linux, new: secret store read 1 to 3 times for about 25 requests, sign-in by another command picked up through the marker file, refused token removed, other `Host` header refused, `/healthz` without the key does not name the user, key in the path not in the request log, `uninstall --all` (11 Dec 2026)
 - [x] Keychain path with a stand-in for `security` on Linux: secrets on standard input only, base64 wrapping, old raw values still read (11 Dec 2026)
-- [ ] On the Mac, `security -i` path: `bridge.py selftest-store` passes without the fallback warning; after `login`, `security find-generic-password -s slatff-ide-bridge -a ide-bridge` shows the item
+- [ ] On the Mac, `security -i` path: `bridge.py selftest-store` passes without the fallback warning (done 12 Dec 2026); after `login`, `security find-generic-password -s slatff-ide-bridge -a ide-bridge` shows the item
 - [ ] On the Mac: `ps -axww -o command` in a loop during `login` and `key new` shows no secret
 - [ ] On the Mac: with `SLATFF_STORE_TRACE=1`, 10 minutes idle plus 20 Xcode requests give about one `store read` per 4 minutes
 - [ ] On the Mac: agent installed again, sign-in, restart; no new `XPBehavioralDetection` at login (`log show --last 10m --predicate 'process == "syspolicyd"' | grep XPBehavioralDetection`)
@@ -120,6 +155,12 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Keycloak offers RS256 for DPoP; ide-bridge requires bound tokens (26 Nov 2026)
 - [x] Live: bridge signs in again, Xcode works, audit shows "dpop": true (carol, llama3.2:3b, 26 Nov 2026 09:02)
 - [ ] Live: copied access token from the bridge refused at the gateway
+- [x] Offline bridge, hardware-bound key with a stand-in helper: enable, ES256 proof accepted, token bound to the P-256 key, no software key created, helper missing stops the bridge, disable (12 Dec 2026)
+- [x] On the Mac: `bridge.py hardware-key enable` builds the helper and creates a key; `hardware-key status` shows the Secure Enclave as available (MacBook Pro, 12 Dec 2026; helper built locally, not signed with a Developer ID)
+- [x] On the Mac: a DPoP proof signed by the Secure Enclave key verifies with its public key (ES256), and a changed signature is refused (checked with PyJWT, 12 Dec 2026)
+- [ ] On the Mac: after `login`, Xcode works and the audit shows `"dpop": true`; Keycloak accepts the ES256 proof
+- [ ] On the Mac: the bridge started by the LaunchAgent can use the key after a restart
+- [ ] On the Mac: the stored key reference copied to another Mac is refused by the helper there
 - [x] Passkey set up for alice in Safari (Touch ID, Apple Passwords); sign-in with passkey, no password (26 Nov 2026)
 - [ ] Passkey from another device (iPhone, hybrid)
 

@@ -32,6 +32,16 @@ python3 run_agent.py kill-switch || fail=1
 echo "--- bob (no role), kill-switch mode: the agent notices he has no role"
 curl -sf "localhost:9201/test/switch?action=user&u=bob" >/dev/null
 python3 run_agent.py kill-switch || fail=1
+echo "--- sign-in outside, agent gets the token on standard input (docs/AGENT-SANDBOX.md)"
+curl -sf "localhost:9201/test/switch?action=user&u=alice" >/dev/null
+python3 run_agent.py sign-in > handover.json 2> signin.err || fail=1
+python3 -c 'import json; d=json.load(open("handover.json")); assert list(d)==["access_token"]' \
+  && echo "PASS hand-over holds the access token only, no refresh token" || { echo "FAIL hand-over content"; fail=1; }
+USER_TOKEN=stdin python3 run_agent.py demo < handover.json || fail=1
+USER_TOKEN=stdin python3 run_agent.py demo < /dev/null >/dev/null 2>&1 \
+  && { echo "FAIL agent ran without a user token"; fail=1; } || echo "PASS no token on standard input: the agent stops"
+USER_TOKEN=stdin python3 run_agent.py kill-switch < handover.json >/dev/null 2>&1 \
+  && { echo "FAIL kill-switch ran in hand-over mode"; fail=1; } || echo "PASS kill-switch mode refused in hand-over mode"
 grep '"act": \["research-agent"\]' audit/audit.jsonl | grep '"user": "alice"' | grep -q '"decision": "allow"' \
   && echo "PASS gateway audit: alice and research-agent, allowed" || { echo "FAIL gateway audit"; fail=1; }
 exit $fail
