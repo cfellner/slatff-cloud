@@ -1154,14 +1154,14 @@ def hardware_key(args):
         se_store().save(blob)
         _set_dpop_key("secure-enclave")
         print("DPoP key is now in the Secure Enclave of this Mac (P-256, ES256).")
-        print("Next: python3 bridge.py login   then restart the bridge or the agent.")
+        print("Next: sign in again (bridge.py login), then restart the bridge or the agent.")
         return
     if sub == "disable":
         _end_session("Ending the current session: it is bound to the hardware key.")
         se_store().delete()
         _set_dpop_key("software")
         print("DPoP key setting is back to software. The key reference is removed; the key cannot be used again.")
-        print("Next: python3 bridge.py login   then restart the bridge or the agent.")
+        print("Next: sign in again (bridge.py login), then restart the bridge or the agent.")
         return
     die("usage: bridge.py hardware-key enable | disable | status")
 

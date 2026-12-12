@@ -122,7 +122,7 @@ Observed:
 - `SLATFF_STORE_TRACE=1` logs every read of the secret store (`bridge: store read (...)`), to count them.
 - Not yet checked on a Mac: the `security -i` path and the XProtect result after a restart ([TESTING.md](TESTING.md)).
 
-## Hardware-bound key (macOS, 12 Dec 2026, not yet run on a Mac)
+## Hardware-bound key (macOS, 12 Dec 2026)
 
 Optional. The DPoP key moves from the Keychain into the Secure Enclave. It can sign, but it cannot be read or copied.
 
@@ -138,7 +138,8 @@ python3 ide-bridge/bridge.py hardware-key disable    # back to the software key
 - How: a small Swift helper (`ide-bridge/se-helper/slatff-se.swift`, CryptoKit) is built on the Mac with the Command Line Tools and kept in `~/Library/Application Support/slatff`. The bridge starts it once and sends it the data to sign. The bridge stores only an encrypted key reference.
 - If the setting says `secure-enclave` and the helper or the key is missing, the bridge stops with a reason. It does not go back to the software key by itself.
 - Setting: `dpop_key` in the config file, `SLATFF_DPOP_KEY`, or the managed preference `DPoPKey` (`software` or `secure-enclave`).
-- Open: run on a Mac ([TESTING.md](TESTING.md)); the helper is not signed; the Jamf install script does not ship it; Windows with a TPM key is not built.
+- Run on one Mac on 12 Dec 2026: the helper builds, the key is created and a signed proof verifies. Not yet run: sign-in at Keycloak with this key, Xcode, a restart ([TESTING.md](TESTING.md)).
+- Open: the helper is not signed; the Jamf install script does not ship it; Windows with a TPM key is not built.
 
 ## Limits
 

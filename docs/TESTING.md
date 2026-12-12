@@ -108,7 +108,7 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Offline: `bash ide-bridge/tests/run.sh` passes 40 checks incl. stable key, start without sign-in, managed settings (25 Nov 2026)
 - [x] Offline after the review of 11 Dec 2026: 53 checks pass on Linux, new: secret store read 1 to 3 times for about 25 requests, sign-in by another command picked up through the marker file, refused token removed, other `Host` header refused, `/healthz` without the key does not name the user, key in the path not in the request log, `uninstall --all` (11 Dec 2026)
 - [x] Keychain path with a stand-in for `security` on Linux: secrets on standard input only, base64 wrapping, old raw values still read (11 Dec 2026)
-- [ ] On the Mac, `security -i` path: `bridge.py selftest-store` passes without the fallback warning; after `login`, `security find-generic-password -s slatff-ide-bridge -a ide-bridge` shows the item
+- [ ] On the Mac, `security -i` path: `bridge.py selftest-store` passes without the fallback warning (done 12 Dec 2026); after `login`, `security find-generic-password -s slatff-ide-bridge -a ide-bridge` shows the item
 - [ ] On the Mac: `ps -axww -o command` in a loop during `login` and `key new` shows no secret
 - [ ] On the Mac: with `SLATFF_STORE_TRACE=1`, 10 minutes idle plus 20 Xcode requests give about one `store read` per 4 minutes
 - [ ] On the Mac: agent installed again, sign-in, restart; no new `XPBehavioralDetection` at login (`log show --last 10m --predicate 'process == "syspolicyd"' | grep XPBehavioralDetection`)
@@ -156,7 +156,8 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Live: bridge signs in again, Xcode works, audit shows "dpop": true (carol, llama3.2:3b, 26 Nov 2026 09:02)
 - [ ] Live: copied access token from the bridge refused at the gateway
 - [x] Offline bridge, hardware-bound key with a stand-in helper: enable, ES256 proof accepted, token bound to the P-256 key, no software key created, helper missing stops the bridge, disable (12 Dec 2026)
-- [ ] On the Mac: `bridge.py hardware-key enable` builds the helper and creates a key; `hardware-key status` shows the Secure Enclave as available
+- [x] On the Mac: `bridge.py hardware-key enable` builds the helper and creates a key; `hardware-key status` shows the Secure Enclave as available (MacBook Pro, 12 Dec 2026; helper built locally, not signed with a Developer ID)
+- [x] On the Mac: a DPoP proof signed by the Secure Enclave key verifies with its public key (ES256), and a changed signature is refused (checked with PyJWT, 12 Dec 2026)
 - [ ] On the Mac: after `login`, Xcode works and the audit shows `"dpop": true`; Keycloak accepts the ES256 proof
 - [ ] On the Mac: the bridge started by the LaunchAgent can use the key after a restart
 - [ ] On the Mac: the stored key reference copied to another Mac is refused by the helper there
