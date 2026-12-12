@@ -138,7 +138,8 @@ python3 ide-bridge/bridge.py hardware-key disable    # back to the software key
 - How: a small Swift helper (`ide-bridge/se-helper/slatff-se.swift`, CryptoKit) is built on the Mac with the Command Line Tools and kept in `~/Library/Application Support/slatff`. The bridge starts it once and sends it the data to sign. The bridge stores only an encrypted key reference.
 - If the setting says `secure-enclave` and the helper or the key is missing, the bridge stops with a reason. It does not go back to the software key by itself.
 - Setting: `dpop_key` in the config file, `SLATFF_DPOP_KEY`, or the managed preference `DPoPKey` (`software` or `secure-enclave`).
-- Run on one Mac on 12 Dec 2026: the helper builds, the key is created and a signed proof verifies. Not yet run: sign-in at Keycloak with this key, Xcode, a restart ([TESTING.md](TESTING.md)).
+- Run on one Mac on 12 Dec 2026: the helper builds, the key is created, a signed proof verifies, Keycloak accepts the sign-in without a change, and Xcode works through the background bridge with `"dpop": true` in the gateway audit. Not yet run: a restart, and the key reference on another Mac ([TESTING.md](TESTING.md)).
+- After `hardware-key enable`, run `agent install` again, so the background bridge is the version that knows the hardware key.
 - Open: the helper is not signed; the Jamf install script does not ship it; Windows with a TPM key is not built.
 
 ## Limits
