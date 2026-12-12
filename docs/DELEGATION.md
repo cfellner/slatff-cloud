@@ -7,20 +7,23 @@ the chain. The draft itself is not implemented.
 ## Flow
 
 ```mermaid
-%%{init: {"sequence": {"mirrorActors": false}}}%%
 sequenceDiagram
     autonumber
     participant K as Keycloak
     participant G as Model gateway
     participant T as kb-tool
-    Note over G: A request arrives with<br/>the user token<br/>(aud model-gateway)
-    Note over G: Verifies the token,<br/>checks policy.json<br/>"tools"
+    Note over G: Request with the user token:<br/>verify it, check policy.json "tools"
     G->>K: Token exchange (RFC 8693)
-    K-->>G: New token: aud kb-tool, scope kb-search,<br/>exp no later than the user token,<br/>azp model-gateway
+    K-->>G: New token for kb-tool only
     G->>T: Tool call with the new token
-    Note over T: Accepts only<br/>aud kb-tool and<br/>scope kb-search,<br/>checks labels again
-    Note over G,T: Audit: the gateway line and the tool line<br/>share correlation_id and jti
+    Note over T: Accepts only this audience<br/>and scope, checks labels again
 ```
+
+- Start: a request arrives with the user token (aud model-gateway). The gateway verifies the token and checks policy.json "tools".
+1. Keycloak token exchange (RFC 8693).
+2. New token: aud kb-tool, scope kb-search, exp no later than the user token, azp model-gateway.
+3. kb-tool accepts only aud kb-tool + scope kb-search and checks labels again.
+- Audit: the gateway line and the tool line share `correlation_id` and `jti`.
 
 ## Run
 
