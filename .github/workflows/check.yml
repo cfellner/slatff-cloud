@@ -47,12 +47,55 @@ jobs:
     name: IDE bridge secret store (${{ matrix.os }})
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: macOS, a temporary Keychain for this run
+        if: runner.os == 'macOS'
+        run: |
+          K="$RUNNER_TEMP/ci.keychain-db"
+          security create-keychain -p ci "$K"
+          security set-keychain-settings -lut 3600 "$K"
+          security unlock-keychain -p ci "$K"
+          security list-keychains -d user -s "$K"
+          security default-keychain -s "$K"
       - name: save, load and delete a token in the OS secret store
         run: python ide-bridge/bridge.py selftest-store
+      - name: macOS, the same with the system Python the LaunchAgent uses
+        if: runner.os == 'macOS'
+        run: /usr/bin/python3 ide-bridge/bridge.py selftest-store
+      - name: macOS, secrets reach the Keychain on standard input and never show in the process list
+        if: runner.os == 'macOS'
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys, threading
+          sys.path.insert(0, "ide-bridge")
+          import bridge
+          secret = "ci-secret-" + bridge.secrets.token_hex(12)
+          seen, stop = [], threading.Event()
+          def watch():                      # what any other process of this user could read
+              while not stop.is_set():
+                  if secret in subprocess.run(["ps", "-axww", "-o", "command"], capture_output=True, text=True).stdout:
+                      seen.append(1)
+          t = threading.Thread(target=watch); t.start()
+          s = bridge.Store(account="ci-probe", name="ci-probe")
+          assert s.kind == "keychain", s.kind
+          for i in range(20):
+              s.save(f"{secret}.{i}")
+          stop.set(); t.join()
+          assert bridge.Store.stdin_ok is True, "fell back to the command line"
+          assert bridge.Store(account="ci-probe", name="ci-probe").load() == f"{secret}.19"
+          assert not seen, "secret was visible in the process list"
+          key = json.dumps({"n": "ab 12", "d": 'quote " and \\ backslash'})      # needs the base64 wrapping
+          s.save(key)
+          assert bridge.Store(account="ci-probe", name="ci-probe").load() == key
+          subprocess.run(["security", "add-generic-password", "-U", "-a", "ci-probe", "-s", bridge.SERVICE, "-w", key], check=True)
+          assert bridge.Store(account="ci-probe", name="ci-probe").load() == key, "value stored by the old version not read"
+          s.delete()
+          assert bridge.Store(account="ci-probe", name="ci-probe").load() is None
+          print("OK: standard input path works, nothing in the process list, base64 and old values read, delete works")
+          PY

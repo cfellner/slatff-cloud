@@ -42,6 +42,12 @@ Offline: `bash model-gateway/tests/run.sh` (11 DPoP checks) and `bash ide-bridge
 
 - The bridge key is a software key in the Keychain, not in the Secure Enclave (Python's
   standard library cannot reach it). Next: a small Swift helper or Platform SSO keys.
+- What DPoP protects here: a token that leaves the computer (log, proxy, copied file) is
+  useless without the key. What it does not: any process running as the user can read the
+  private key from the Keychain without a prompt, next to the refresh token. A non-extractable
+  key (Security framework, ideally Secure Enclave) would close that.
+- Not production cryptography: RSA key generation and RS256 signing are written in Python,
+  with no blinding and not constant time.
 - Replay cache is in memory per gateway process.
 - No DPoP nonces (`DPoP-Nonce`); Keycloak does not require them by default.
 - Tool calls: the gateway exchanges the user's token; Keycloak's handling of DPoP-bound

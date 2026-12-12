@@ -179,21 +179,38 @@ class KeyStore:
         if self.kind == "memory":
             return self.mem
         if self.kind == "keychain":
-            r = subprocess.run(["security", "find-generic-password", "-a", self.account, "-s", SERVICE, "-w"],
-                               capture_output=True, text=True)
-            return r.stdout.strip() or None
+            return self._keychain_load()
         try:
             with open(self.path) as f:
                 return f.read().strip() or None
         except OSError:
             return None
 
+    def _keychain_load(self):
+        # read once per run (agent_key keeps it in memory); the value may be base64 wrapped
+        r = subprocess.run(["security", "find-generic-password", "-a", self.account, "-s", SERVICE, "-w"],
+                           capture_output=True, text=True)
+        v = r.stdout.strip() or None
+        if v and v.startswith("b64:"):
+            v = base64.urlsafe_b64decode(v[4:]).decode()
+        return v
+
     def save(self, raw):
         if self.kind == "memory":
             self.mem = raw
         elif self.kind == "keychain":
-            subprocess.run(["security", "add-generic-password", "-U", "-a", self.account, "-s", SERVICE,
-                            "-w", raw], check=True, capture_output=True)
+            # The private key goes to `security` on standard input, base64 wrapped, not on the
+            # command line, where any local process could read it with ps. Same as ide-bridge.
+            value = "b64:" + base64.urlsafe_b64encode(raw.encode()).decode()
+            if any(c in self.account + SERVICE for c in '"\\ \n'):
+                sys.exit("agent name contains characters the Keychain helper cannot store safely")
+            subprocess.run(["security", "-i"], capture_output=True, text=True,
+                           input=f'add-generic-password -U -a "{self.account}" -s "{SERVICE}" -w "{value}"\n')
+            if self._keychain_load() != raw:
+                sys.stderr.write("agent: WARNING: the Keychain did not accept the key on standard input; "
+                                 "storing it with a command-line argument instead.\n")
+                subprocess.run(["security", "add-generic-password", "-U", "-a", self.account, "-s", SERVICE,
+                                "-w", value], check=True, capture_output=True)
         else:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

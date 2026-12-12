@@ -21,7 +21,7 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 | 5 | Floating image tags (`curlimages/curl:latest`, `python:3.12-slim`, `caddy:2`); GitHub Actions on tags; pip version ranges | Pin by digest or exact version; Dependabot after going public |
 | 7 | Keycloak runs with `start-dev` (development mode) | Switch to `start` (production mode) and test all steps again |
 | 8 | Bearer tokens remain: Open WebUI to gateway, agent tokens (120 s). DPoP only for the IDE bridge | DPoP for the agent; Open WebUI cannot send DPoP |
-| 9 | Keys are Keychain items, not in the Secure Enclave: bridge local key, bridge DPoP key, agent key | Secure Enclave keys (needs a small native helper); MDM-deployed agent keys |
+| 9 | Keys are Keychain items, not in the Secure Enclave: bridge local key, bridge DPoP key, agent key. Created with `/usr/bin/security`, so any process running as the user can read them without a prompt (`security find-generic-password -w`). DPoP therefore protects a token that leaves the computer, not against malware on it | Non-extractable keys through the Security framework, ideally in the Secure Enclave (needs a small native helper); MDM-deployed agent keys |
 | 10 | Database dumps in `backups/` are unencrypted and contain realm signing keys, client secrets, password hashes (file mode 600, not in git) | Keep one, encrypted; delete the rest |
 | 11 | Cloudflare API token in `.env` | Scope it to DNS edit on the one zone |
 | 12 | Ollama can be called directly by any process or container on the Mac, bypassing the gateway | Test "port 11434 not reachable from a second device"; run the model where only the gateway reaches it. Experimental (28 Nov 2026): model server with a key in a container without a port, [MODEL-GATEWAY.md](MODEL-GATEWAY.md#locked-model-experimental); run live, closed once Ollama is stopped |
@@ -36,6 +36,22 @@ history). SLATFF.Cloud is a proof of concept. This page lists what is open, not 
 | 21 | Step 11: the University of Oslo Keycloak extension (GPL, third party) runs inside Keycloak; Weblogin SSO is built locally | Verified download (checksum, signature, signer key); review release notes before upgrading |
 | 22 | Step 11: Platform SSO registration without a registration token; device identifiers in attestation | Registration token or serial check for production |
 | 23 | Open WebUI keeps its own sign-in for 4 weeks by default. Seen 5 Dec 2026: the workspace opened a week after sign-in without asking Keycloak, old chats visible; the gateway refused the model request (no Keycloak token) | `JWT_EXPIRES_IN` set to 10 h in docker-compose.yml for new installations; existing ones change it in the admin panel (Admin, System, Authentication; done on the test stack 5 Dec 2026). That the workspace asks Keycloak again after 10 h is not verified yet. Chats stored in Open WebUI stay readable for as long as its own sign-in lasts |
+
+### IDE bridge review (11 Dec 2026)
+
+Found in a review of `ide-bridge/bridge.py`. Fixed in code, each still to be confirmed on a Mac ([TESTING.md](TESTING.md)):
+
+| Finding | Change |
+|---|---|
+| Keychain read on every IDE request, health check and keep-alive tick (pattern of credential theft; XProtect logged behavioural detections on the test Mac, link to the bridge likely but not proven) | Secrets kept in memory; the store is read at start, after a change by another bridge command, when a refresh is due and when it fails |
+| Secrets on the `security` command line (readable with `ps`): refresh token, local key, DPoP private key, agent key | Passed on standard input (`security -i`); fallback with a warning |
+| Local key in the log when the IDE uses the `/k/<key>/` address | Redacted to `/k/***/` |
+| Jamf install script carried an older `bridge.py` | `make-mdm-files.py --check` compares the embedded copy |
+| `/healthz` named the signed-in user without the key; any `Host` header accepted (DNS rebinding) | User name only with the key; other `Host` headers refused |
+| `agent install` without the Command Line Tools: install dialog at every start | Refused; the agent restarts after a crash only |
+| Uninstall left settings, log and three Keychain items | `bridge.py uninstall --all` |
+
+Still open from the same review: non-extractable DPoP key (row 9); hand-written RSA (not production cryptography, [PASSKEYS-DPOP.md](PASSKEYS-DPOP.md)); port 443 published on all addresses during a demo (`PUBLISH_IP`, [NETWORK.md](NETWORK.md)).
 
 ## Cryptography (added 3 Dec 2026)
 

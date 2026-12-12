@@ -53,13 +53,14 @@ bash scripts/ide-bridge.sh key
 bash scripts/ide-bridge.sh agent status
 ```
 
-- LaunchAgent `cloud.slatff.ide-bridge`: starts at login, restarted if it stops.
+- LaunchAgent `cloud.slatff.ide-bridge`: starts at login, restarted after a crash (not after a clean stop, for example when the port is in use).
 - Copies `bridge.py` and the settings to `~/Library/Application Support/slatff/`.
-- Log: `~/Library/Logs/slatff-ide-bridge.log`. The key is not written to the log.
+- Log: `~/Library/Logs/slatff-ide-bridge.log`. The key is not written to the log, also not when it is part of the URL (`/k/***/`).
 - Starts even when signed out and refuses requests with a reason. The user still runs `login`; the running agent picks it up on the next request.
 - `key new` replaces the key; then `agent install` again to restart, and update the IDE.
-- Remove: `agent uninstall` (sign-in and key stay in the Keychain; `logout` ends the session).
-- Needs `/usr/bin/python3` (Xcode or Command Line Tools).
+- Remove the agent only: `agent uninstall` (sign-in and key stay in the Keychain; `logout` ends the session).
+- Remove everything: `python3 ide-bridge/bridge.py uninstall --all` ends the session, deletes the three Keychain items (service `slatff-ide-bridge`), the agent, the settings folder and the log.
+- Needs `/usr/bin/python3` (Xcode or Command Line Tools). `agent install` refuses without them: the placeholder `python3` would open an install dialog at every start.
 
 Windows (Task Scheduler) and Linux (systemd user unit): not built; testers wanted.
 
@@ -113,11 +114,20 @@ Observed:
 - Xcode shows the error text for 403 but not for 401; the bridge answers 403 when the session has ended.
 - `login private` opens Chrome, Edge, Brave or Firefox in private mode; with Safari (`SLATFF_BROWSER=safari`) the link is copied for a new private window. Reusing an old private tab gives Keycloak's "Restart login cookie not found".
 
+## Secret store and local protection (11 Dec 2026)
+
+- The bridge reads each Keychain item once and keeps it in memory. It reads the refresh token again when another bridge command changed the store (marker file `store.changed`, no secret in it), when a token refresh is due (about every 4 minutes) and when a refresh fails. Before: several reads per IDE request, which looks like credential theft to XProtect and endpoint security tools.
+- Secrets go to `security` on standard input (`security -i`), not on the command line. If that fails on a Mac, the bridge says so and falls back to the old way.
+- Requests with another `Host` header than `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding). `/healthz` names the user only for a caller with the local key.
+- `SLATFF_STORE_TRACE=1` logs every read of the secret store (`bridge: store read (...)`), to count them.
+- Not yet checked on a Mac: the `security -i` path and the XProtect result after a restart ([TESTING.md](TESTING.md)).
+
 ## Limits
 
 - Chat only where the IDE uses this provider. Vendor agents and inline completions (Xcode Claude Agent and Codex, Copilot's own models) bypass it.
 - Tested with Xcode only ([IDES.md](IDES.md)).
-- Not a signed app. On macOS it runs as a LaunchAgent or in a terminal.
+- Not a signed app. On macOS it runs as a LaunchAgent or in a terminal. An unsigned script that reads the Keychain can be flagged by XProtect or an endpoint security tool.
+- Any process running as the user can read the three Keychain items without a prompt ([THREATS.md](THREATS.md) 9).
 - The developer's computer must resolve and reach the SLATFF host names.
 
 ## Possible next steps
