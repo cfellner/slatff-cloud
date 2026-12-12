@@ -48,3 +48,4 @@ Read in this order.
 | [TESTING.md](TESTING.md) | What is tested and when. Only ticked items count as working. |
 | [THREATS.md](THREATS.md) | Security review: fixed, open, checked |
 | [PROVENANCE.md](PROVENANCE.md) | Sources and how this repo was built |
+| [../CHANGELOG.md](../CHANGELOG.md) | What changed, newest first |

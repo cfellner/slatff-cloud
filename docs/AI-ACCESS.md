@@ -17,12 +17,13 @@ Question: who may use which AI, from which device, on whose hardware?
 - Same assistant, different knowledge by group ([KNOWLEDGE-DEMO.md](KNOWLEDGE-DEMO.md)): built, not run yet.
 - Tools get a narrowed, exchanged token, never the user's ([DELEGATION.md](DELEGATION.md)).
 - IDEs use the same path ([IDE-BRIDGE.md](IDE-BRIDGE.md)).
+- An agent acts for a user only with that user's consent, and Keycloak decides app-to-app access ([AGENTS.md](AGENTS.md), [APP-TO-APP.md](APP-TO-APP.md)).
 
 ## Not shown
 
 - Data-loss prevention for unlabelled content.
-- Isolation of the model runtime from other programs on the same host.
-- Mid-session revocation.
+- Isolation of the model runtime from other programs on the same host, by default. Experimental: a model server that needs a key ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#locked-model-experimental)).
+- Mid-session revocation, by default. Experimental: with the token check by introspection the gateway notices an ended session within 30 s ([MODEL-GATEWAY.md](MODEL-GATEWAY.md#token-check-by-introspection-experimental)).
 - Control over what a model learned in training. Access sovereignty is not knowledge sovereignty.
 
 ## Apple device controls

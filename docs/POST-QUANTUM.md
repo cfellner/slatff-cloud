@@ -51,7 +51,7 @@ What follows for this PoC:
 | Token signatures, later | ML-DSA-65 or -87, combined with a classical signature | Guidance written for OpenID Connect uses ML-DSA-44 as its example. For Europe plan for ML-DSA-65. A combined (composite) signature for JWT is an IETF draft, not a standard |
 | Until then | Classical signatures alone are acceptable for now, with end dates | RSA stays; rotation and introspection as described in THREATS.md |
 | Passkeys | Same end dates apply to P-256 | Set by devices and browsers; no date announced |
-| Who is bound | Public administration and critical infrastructure first; NIS2 entities through risk management | A small business is not addressed directly. Its customers and auditors may ask |
+| Who is bound | Public administration and critical infrastructure first; NIS2 entities through risk management | An organisation outside those groups is not addressed directly. Its customers and auditors may ask |
 | Evidence | The EU roadmap starts with an inventory of cryptography | The algorithm table in THREATS.md is that inventory for this stack |
 
 ## Identity and SaaS access scenarios
@@ -65,7 +65,7 @@ What follows for this PoC:
 | Agent acting for a user | Exchanged token, agent's key | Forgery | Yes. Agent key RSA 2048; tokens 120 s |
 | App-to-app | Signed grant and tokens | Forgery | Yes (step 8), classical |
 | Session signals (Shared Signals) | Signed event tokens | Forgery | Step 11, classical |
-| Device: Platform SSO, passkeys, MDM certificates | P-256 keys in hardware, certificates | Forgery | Set by Apple and the CA |
+| Device: Platform SSO, passkeys, MDM certificates | P-256 keys in hardware, certificates | Forgery | Set by Apple and the CA. The IDE bridge's optional Secure Enclave key is P-256 as well |
 
 ## AI access governance
 
@@ -122,7 +122,7 @@ Offline, 4 Dec 2026:
 
 ## Open
 
-- After the change to P-384: IDE bridge and Platform SSO, and the rollback path of `mac-cert-key.sh`.
+- After the change to P-384: Platform SSO, and the rollback path of `mac-cert-key.sh`. The IDE bridge signed in and Xcode worked on that stack on 12 Dec 2026; the certificate type was not checked again that day.
 - Refuse clients that do not offer the hybrid key exchange (opt-in), and see which devices that locks out.
 - Containers calling Keycloak through Caddy: do their TLS libraries offer it.
 - Key rotation on a schedule, and removal of old keys.

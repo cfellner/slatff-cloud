@@ -31,7 +31,7 @@ present.
 ## Standards
 
 Listed with links in [STANDARDS.md](STANDARDS.md): OpenID Connect Core; OpenID Shared Signals
-Framework, CAEP and RISC; RFC 6749, 7009, 7519, 7523, 7636, 7638, 8252, 8417, 8628, 8693,
+Framework, CAEP and RISC; RFC 6749, 7009, 7519, 7523, 7636, 7638, 7662, 8252, 8417, 8628, 8693,
 8935, 8936, 9449; W3C WebAuthn; IETF drafts ID-JAG and AIMS.
 
 ## Software and documentation
@@ -60,6 +60,9 @@ Framework, CAEP and RISC; RFC 6749, 7009, 7519, 7523, 7636, 7638, 8252, 8417, 86
 - IDE vendor documentation: Apple Xcode, Microsoft Visual Studio and VS Code, Qt, JetBrains
 - Python libraries [aiohttp](https://github.com/aio-libs/aiohttp), [PyJWT](https://github.com/jpadilla/pyjwt)
   and [cryptography](https://github.com/pyca/cryptography) (gateway, tools, tests)
+
+- Experimental parts: [llama.cpp](https://github.com/ggml-org/llama.cpp) (locked model), [osquery](https://osquery.io) and [Santa](https://github.com/northpolesec/santa) (AI tools on the Mac), [garak](https://github.com/NVIDIA/garak) (attack script, not run), Apple [CryptoKit](https://developer.apple.com/documentation/cryptokit) (Secure Enclave helper of the IDE bridge)
+- GitHub: Actions for the tests; Dependabot, CodeQL and secret scanning for the repository
 
 Licences of the software this repository configures: [NOTICE](../NOTICE).
 

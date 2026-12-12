@@ -24,6 +24,8 @@ jobs:
           bash model-gateway/tests/run.sh
       - name: IDE bridge tests (fake Keycloak device flow, both API styles, refresh, revocation)
         run: bash ide-bridge/tests/run.sh
+      - name: Endpoint comparison test (AI tools found on a Mac against the registered agents)
+        run: bash endpoint/tests/run.sh
       - name: Compose file is valid with every profile
         env:
           CLOUDFLARE_API_TOKEN: placeholder-for-config-check

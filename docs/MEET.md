@@ -19,6 +19,6 @@ Hosts sign in through Keycloak; guests wait in the lobby. Status: not run yet; m
 
 - The adapter's Docker guide is marked "not ready"; the Caddy route replaces its web server step (untested).
 - Jitsi images use built-in defaults, not the full docker-jitsi-meet env file. Compare with the [handbook](https://jitsi.github.io/handbook/docs/devops-guide/devops-guide-docker) if a service fails.
-- Adapter image not pinned; pin a digest once it works.
+- Adapter image not pinned (`JITSI_ADAPTER_TAG`, default `latest`); set a version tag or a digest once it works.
 - Any realm user can host (no `meet-user` role).
 - Local network only.

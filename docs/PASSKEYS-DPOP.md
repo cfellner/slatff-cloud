@@ -14,6 +14,9 @@ Open WebUI still uses plain Bearer tokens (it has no DPoP support).
 
 - The bridge creates an RSA key once (2048 bit) and keeps it in the OS secret store
   (macOS Keychain). Standard library only, RS256.
+- Optional on a Mac since 12 Dec 2026: the key lives in the Secure Enclave instead (P-256,
+  ES256). It can sign but cannot be read or copied. `bridge.py hardware-key enable`, see
+  [IDE-BRIDGE.md](IDE-BRIDGE.md#hardware-bound-key-macos-12-dec-2026).
 - Every token request (device sign-in, refresh, logout) and every gateway request carries a
   DPoP proof signed with that key. Keycloak puts the key's thumbprint into the token (`cnf.jkt`).
 - `SLATFF_DPOP=off` (or MDM key `DPoP` = `off`) turns it off.
@@ -40,14 +43,17 @@ Offline: `bash model-gateway/tests/run.sh` (11 DPoP checks) and `bash ide-bridge
 
 ## Limits
 
-- The bridge key is a software key in the Keychain, not in the Secure Enclave (Python's
-  standard library cannot reach it). Next: a small Swift helper or Platform SSO keys.
+- By default the bridge key is a software key in the Keychain. Python's standard library
+  cannot reach the Secure Enclave, so the optional hardware-bound key uses a small Swift
+  helper. Possible next: Platform SSO keys.
 - What DPoP protects here: a token that leaves the computer (log, proxy, copied file) is
   useless without the key. What it does not: any process running as the user can read the
-  private key from the Keychain without a prompt, next to the refresh token. A non-extractable
-  key (Security framework, ideally Secure Enclave) would close that.
+  private key from the Keychain without a prompt, next to the refresh token. The optional
+  Secure Enclave key closes that for copying: the key cannot leave the Mac. Software running
+  as the user on that Mac can still ask it for signatures.
 - Not production cryptography: RSA key generation and RS256 signing are written in Python,
-  with no blinding and not constant time.
+  with no blinding and not constant time. This is the default software key. With the Secure
+  Enclave key the signing happens in the chip.
 - Replay cache is in memory per gateway process.
 - No DPoP nonces (`DPoP-Nonce`); Keycloak does not require them by default.
 - Tool calls: the gateway exchanges the user's token; Keycloak's handling of DPoP-bound

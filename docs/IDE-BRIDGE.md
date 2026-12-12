@@ -22,7 +22,7 @@ IDE -> 127.0.0.1:11435 (local key) -> ide-bridge -> https://<AI_HOST>/gateway/v1
 | Ollama | `/api/tags`, `/api/chat`, `/api/generate`, `/api/version`, `/api/show` (translated) | Qt AI Assistant, Visual Studio (Ollama endpoint) |
 
 - Local key: in the API key field, or in the URL: `http://127.0.0.1:11435/k/<key>`. Created once, kept in the same secret store, so the IDE setting survives restarts.
-- One file, `ide-bridge/bridge.py`, Python 3.9+, standard library only.
+- One file, `ide-bridge/bridge.py`, Python 3.9+, standard library only. The optional hardware-bound key adds a small Swift helper (below).
 
 ## Server setup (once)
 
@@ -59,7 +59,7 @@ bash scripts/ide-bridge.sh agent status
 - Starts even when signed out and refuses requests with a reason. The user still runs `login`; the running agent picks it up on the next request.
 - `key new` replaces the key; then `agent install` again to restart, and update the IDE.
 - Remove the agent only: `agent uninstall` (sign-in and key stay in the Keychain; `logout` ends the session).
-- Remove everything: `python3 ide-bridge/bridge.py uninstall --all` ends the session, deletes the three Keychain items (service `slatff-ide-bridge`), the agent, the settings folder and the log.
+- Remove everything: `python3 ide-bridge/bridge.py uninstall --all` ends the session, deletes the bridge's Keychain items (service `slatff-ide-bridge`), the agent, the settings folder (with the Secure Enclave helper, if built) and the log.
 - Needs `/usr/bin/python3` (Xcode or Command Line Tools). `agent install` refuses without them: the placeholder `python3` would open an install dialog at every start.
 
 Windows (Task Scheduler) and Linux (systemd user unit): not built; testers wanted.
@@ -68,7 +68,7 @@ Windows (Task Scheduler) and Linux (systemd user unit): not built; testers wante
 |---|---|
 | Xcode | Intelligence > Add a Chat Provider > **Internet Hosted**, URL `http://127.0.0.1:11435`, API Key `<key>`, header `x-api-key`. (Locally Hosted has no key field.) |
 | Visual Studio 2026 | Copilot Chat > Manage Models > OpenAI endpoint `http://127.0.0.1:11435/v1` + key, or Ollama endpoint `http://127.0.0.1:11435/k/<key>` |
-| Qt Creator | Qt AI Assistant > Ollama / custom LLM, URL `http://127.0.0.1:11435/k/<key>` |
+| Qt Creator | Qt AI Assistant > Ollama / custom LLM, URL `http://127.0.0.1:11435/k/<key>`. Qt AI Assistant is retired, see [IDES.md](IDES.md) |
 
 ## Check
 
@@ -79,10 +79,7 @@ docker compose exec -T model-gateway sh -c 'tail -3 /audit/audit.jsonl'
 Expect your user, `client: ide-bridge`, `ide: <label>`. The bridge reports the IDE
 label; the gateway does not verify it.
 
-Offline tests: `bash ide-bridge/tests/run.sh` (42 checks: both API styles, key in header and
-URL, policy refusals, refresh, revocation, audit fields, stable key, start without sign-in,
-secret store). CI also runs
-`bridge.py selftest-store` on Windows and Linux.
+Offline tests: `bash ide-bridge/tests/run.sh` (59 checks: both API styles, key in header and URL, policy refusals, refresh, revocation, audit fields, stable key, start without sign-in, secret store, hardware-bound key with a stand-in helper). CI also runs `bridge.py selftest-store` on Windows, Linux and macOS, checks on macOS that no secret shows in the process list, and builds the Secure Enclave helper.
 
 ## Xcode result, 25 Nov 2026
 
@@ -120,7 +117,7 @@ Observed:
 - Secrets go to `security` on standard input (`security -i`), not on the command line. If that fails on a Mac, the bridge says so and falls back to the old way.
 - Requests with another `Host` header than `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding). `/healthz` names the user only for a caller with the local key.
 - `SLATFF_STORE_TRACE=1` logs every read of the secret store (`bridge: store read (...)`), to count them.
-- Not yet checked on a Mac: the `security -i` path and the XProtect result after a restart ([TESTING.md](TESTING.md)).
+- Checked 12 Dec 2026: the `security -i` path works on a Mac (`selftest-store` without the fallback warning, and the macOS job in CI). Not yet checked: the XProtect result after a restart ([TESTING.md](TESTING.md)).
 
 ## Hardware-bound key (macOS, 12 Dec 2026)
 
@@ -147,7 +144,7 @@ python3 ide-bridge/bridge.py hardware-key disable    # back to the software key
 - Chat only where the IDE uses this provider. Vendor agents and inline completions (Xcode Claude Agent and Codex, Copilot's own models) bypass it.
 - Tested with Xcode only ([IDES.md](IDES.md)).
 - Not a signed app. On macOS it runs as a LaunchAgent or in a terminal. An unsigned script that reads the Keychain can be flagged by XProtect or an endpoint security tool.
-- Any process running as the user can read the three Keychain items without a prompt ([THREATS.md](THREATS.md) 9). With the hardware-bound key the DPoP key is no longer one of them.
+- Any process running as the user can read the bridge's Keychain items without a prompt: the refresh token, the local key, and the DPoP key unless it is hardware-bound ([THREATS.md](THREATS.md) 9).
 - The developer's computer must resolve and reach the SLATFF host names.
 
 ## Possible next steps
@@ -155,3 +152,4 @@ python3 ide-bridge/bridge.py hardware-key disable    # back to the software key
 - Token from the platform sign-in (Platform SSO on Mac, Windows Hello / Entra) instead of a device code.
 - Windows and Linux deployment (Intune, systemd). macOS with Jamf: [MDM.md](MDM.md).
 - Tool calls from IDEs through [delegation](DELEGATION.md).
+- Windows: the DPoP key in the TPM, as with the Secure Enclave on the Mac.

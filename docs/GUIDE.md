@@ -37,7 +37,7 @@ Check: `id.<domain>` resolves to the server from another device.
 ## 3. Core
 
 ```sh
-git clone https://github.com/<owner>/slatff-cloud.git
+git clone https://github.com/cfellner/slatff-cloud.git
 cd slatff-cloud
 ./scripts/bootstrap.sh <domain>
 printf "Token: "; read -rs T; echo; sed -i '' "s|^CLOUDFLARE_API_TOKEN=.*|CLOUDFLARE_API_TOKEN=$T|" .env; unset T
@@ -133,6 +133,9 @@ bash scripts/mac-step9-passkeys-dpop.sh
 
 Then follow the steps it prints. Details: [PASSKEYS-DPOP.md](PASSKEYS-DPOP.md).
 
+Optional on a Mac: keep the bridge's key in the Secure Enclave with
+`python3 ide-bridge/bridge.py hardware-key enable` ([IDE-BRIDGE.md](IDE-BRIDGE.md#hardware-bound-key-macos-12-dec-2026)).
+
 ## 7d. Agents acting for a user
 
 ```sh
@@ -149,6 +152,7 @@ Approve the agent on the consent screen. All lines PASS. Details: [AGENTS.md](AG
 | Meetings | `LAN_IP` in `.env`, then `docker compose --profile meet up -d` | [MEET.md](MEET.md) |
 | Remote access | tunnel token in `.env`, DNS changes, `docker compose --profile tunnel up -d` | [REMOTE-ACCESS.md](REMOTE-ACCESS.md) |
 | Apple end to end | `bash scripts/mac-step11-apple.sh` (Platform SSO, Apple Business / School Manager federation, Shared Signals) | [APPLE.md](APPLE.md) |
+| Experimental parts | each page has its own script | [AI-SECURITY.md](AI-SECURITY.md), [AGENT-SANDBOX.md](AGENT-SANDBOX.md), [ENDPOINT.md](ENDPOINT.md) |
 
 ## 9. Operations
 
@@ -157,7 +161,7 @@ Approve the agent on the consent screen. All lines PASS. Details: [AGENTS.md](AG
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f <service>` |
 | Stop all | `docker compose --profile files --profile meet --profile tunnel down` |
-| Update | `docker compose pull && docker compose up -d` |
+| Update | Set the new versions in `.env` (the defaults are fixed versions, see [CHANGELOG.md](../CHANGELOG.md)), then `docker compose pull && docker compose up -d` |
 | Change model | `SLATFF_MODEL` in `.env`, then `./scripts/pull-model.sh` |
 | Realm changes after first start | admin console or `scripts/kc-apply-*.sh` (the realm file is imported once) |
 | Reset everything | `docker compose --profile files --profile meet down -v` (deletes users, chats, files) |

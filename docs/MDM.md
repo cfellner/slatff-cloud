@@ -14,6 +14,8 @@ Preference domain `cloud.slatff.ide-bridge`:
 | `IDE` | `xcode` | label in the audit log |
 | `Port` | `11435` | local port |
 | `ClientID` | (not set) | default `ide-bridge` |
+| `DPoP` | (not set) | `off` turns DPoP off; default on |
+| `DPoPKey` | `secure-enclave` | where the DPoP key lives: `software` (default) or `secure-enclave`. The Jamf install script does not ship the Secure Enclave helper yet ([IDE-BRIDGE.md](IDE-BRIDGE.md#hardware-bound-key-macos-12-dec-2026)) |
 
 Managed settings win over environment and the user's config file. `bridge.py configure` does
 not change them. `bridge.py config` shows each setting and its source.

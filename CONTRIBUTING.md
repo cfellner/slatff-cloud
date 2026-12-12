@@ -7,9 +7,10 @@ bash model-gateway/tests/run.sh
 bash ide-bridge/tests/run.sh
 bash agents/tests/run.sh
 bash app-to-app/tests/run.sh
+bash endpoint/tests/run.sh
 ```
 
-All four must pass. CI runs them too. They need Python 3 with `aiohttp` and `PyJWT[crypto]`.
+All five must pass. CI runs them too. They need Python 3 with `aiohttp` and `PyJWT[crypto]`.
 
 ## Rules
 
@@ -17,7 +18,7 @@ All four must pass. CI runs them too. They need Python 3 with `aiohttp` and `PyJ
 - Use `example.org` and the demo users (carol, alice, bob) in docs and tests.
 - Docs: short, plain facts. Enough to reproduce and understand the intent.
 - A feature counts as working when it is ticked in [docs/TESTING.md](docs/TESTING.md) with a date.
-- One topic per pull request.
+- One topic per pull request. `main` is protected: every change arrives through a pull request with all checks green.
 
 ## Testing on Windows or Linux
 
