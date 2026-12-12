@@ -59,7 +59,8 @@ services:
     build: ./caddy
     restart: unless-stopped
     ports:
-      - "443:443"
+      # all addresses by default; PUBLISH_IP=127.0.0.1 in .env for a demo on a shared network (docs/NETWORK.md)
+      - "${PUBLISH_IP:-0.0.0.0}:443:443"
     environment:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?add a Cloudflare DNS token to .env, see docs/NETWORK.md}
       ID_HOST: ${ID_HOST}

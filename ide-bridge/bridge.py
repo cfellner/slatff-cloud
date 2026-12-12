@@ -20,7 +20,7 @@ this small program on the developer's computer does the identity part:
    API key (Authorization: Bearer <key> or x-api-key) or, for IDEs without a key field, in the
    base URL path: http://127.0.0.1:11435/k/<key>  (then /v1/... or /api/... after it).
    The key is created once and kept in the same secret store, so the IDE setting survives
-   restarts. `key new` replaces it.
+   restarts. `key new` replaces it. Requests with another Host header are refused.
 5. macOS: `agent install` runs the bridge as a LaunchAgent (starts at login, restarts if it
    stops). Signing in stays a user action (`login`); the agent picks up the new sign-in.
 
@@ -33,6 +33,7 @@ Python 3.9+ standard library only. Commands:
   python3 bridge.py key         show the local key;  key new   create a new one
   python3 bridge.py config      effective settings and their source (MDM, environment, config file)
   python3 bridge.py agent install | uninstall | status    macOS LaunchAgent
+  python3 bridge.py uninstall --all   end the session; remove the stored secrets, agent, settings and log
   python3 bridge.py selftest-store   check the secret store on this computer (used by CI)
 """
 import base64
@@ -40,6 +41,7 @@ import http.server
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import socketserver
@@ -137,18 +139,64 @@ _lock = threading.Lock()
 _state = {"access": None, "exp": 0, "refresh": None, "user": None}
 
 
-def die(msg):
+def die(msg, code=1):
     print(msg, file=sys.stderr)
-    sys.exit(1)
+    sys.exit(code)
 
 
 # --- secret store ---------------------------------------------------------------------
+# A running bridge reads each secret once and keeps it in memory. Asking the Keychain on every
+# IDE request looks like credential theft to XProtect and endpoint security tools. The store
+# stays the source of truth: login, logout and `key new` write a marker file, and a running
+# bridge reads the store again when the marker changed, when a token refresh is due and when
+# a refresh fails.
+STAMP = os.path.join(config_dir(), "store.changed")
+TRACE = bool(os.environ.get("SLATFF_STORE_TRACE"))     # tests: log each read of the secret store
+_SAFE = re.compile(r"[A-Za-z0-9._~+/=-]+\Z")
+_stamp_seen = None
+
+
+def _stamp():
+    try:
+        with open(STAMP) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _stamp_touch():
+    """Tell a running bridge that the secret store changed. The file holds no secret."""
+    global _stamp_seen
+    try:
+        os.makedirs(config_dir(), exist_ok=True)
+        with open(STAMP, "w") as f:
+            f.write(secrets.token_hex(8))
+    except OSError:
+        pass
+    _stamp_seen = _stamp()
+
+
+def store_changed():
+    """True once after another process changed the secret store."""
+    global _stamp_seen
+    now = _stamp()
+    if _stamp_seen is None:
+        _stamp_seen = now
+        return False
+    if now != _stamp_seen:
+        _stamp_seen = now
+        return True
+    return False
+
+
 class Store:
     """Refresh token storage in the OS secret store."""
+    stdin_ok = None          # macOS: does `security -i` store what it was given? Checked once.
 
     def __init__(self, kind=None, account=None, name="refresh-token"):
         self.kind = kind or self._pick()
         self.mem = None
+        self._cache, self._have = None, False
         self.account = account or CLIENT_ID
         self.path = os.path.join(config_dir(), name + (".dpapi" if self.kind == "dpapi" else ""))
 
@@ -169,12 +217,33 @@ class Store:
                 "secret-tool": "Linux Secret Service", "file": "file readable only by you (no secret service found)",
                 "memory": "memory only"}[self.kind]
 
+    def _keychain_save(self, tok):
+        """Store without putting the secret on a command line, where any local process could
+        read it with ps. `security -i` takes the command on standard input. Values with other
+        characters than the safe set are stored base64 encoded, so no quoting can go wrong."""
+        value = tok if _SAFE.match(tok) else "b64:" + base64.urlsafe_b64encode(tok.encode()).decode()
+        if not _SAFE.match(self.account) or not _SAFE.match(SERVICE):
+            die("The client ID contains characters the Keychain helper cannot store safely.")
+        if Store.stdin_ok is not False:
+            subprocess.run(["security", "-i"], capture_output=True, text=True,
+                           input=f'add-generic-password -U -a "{self.account}" -s "{SERVICE}" -w "{value}"\n')
+            if Store.stdin_ok:
+                return
+            Store.stdin_ok = self._read() == tok          # verify once per process
+            if Store.stdin_ok:
+                return
+            sys.stderr.write("bridge: WARNING: the Keychain did not accept the secret on standard input; "
+                             "storing it with a command-line argument instead (briefly visible to other "
+                             "processes of this user).\n")
+        subprocess.run(["security", "add-generic-password", "-U", "-a", self.account, "-s", SERVICE,
+                        "-w", value], check=True, capture_output=True)
+
     def save(self, tok):
         if self.kind == "memory":
             self.mem = tok
-        elif self.kind == "keychain":
-            subprocess.run(["security", "add-generic-password", "-U", "-a", self.account, "-s", SERVICE,
-                            "-w", tok], check=True, capture_output=True)
+            return
+        if self.kind == "keychain":
+            self._keychain_save(tok)
         elif self.kind == "secret-tool":
             subprocess.run(["secret-tool", "store", "--label=SLATFF IDE bridge", "service", SERVICE,
                             "account", self.account], input=tok.encode(), check=True, capture_output=True)
@@ -187,15 +256,33 @@ class Store:
             if self.kind == "file":
                 print("WARNING: no secret service found; stored in a file only you can read: "
                       + self.path, file=sys.stderr)
+        self._cache, self._have = tok, True
+        _stamp_touch()
 
-    def load(self):
+    def cached(self):
+        return self.kind == "memory" or self._have
+
+    def load(self, fresh=False):
+        """The stored value. Read from the secret store once, then from memory; fresh=True
+        reads the store again."""
+        if self.kind == "memory":
+            return self.mem
+        if self._have and not fresh:
+            return self._cache
+        self._cache, self._have = self._read(), True
+        return self._cache
+
+    def _read(self):
+        if TRACE:
+            sys.stderr.write(f"bridge: store read ({self.account})\n")
         try:
-            if self.kind == "memory":
-                return self.mem
             if self.kind == "keychain":
                 r = subprocess.run(["security", "find-generic-password", "-a", self.account, "-s", SERVICE, "-w"],
                                    capture_output=True, text=True)
-                return r.stdout.strip() or None
+                v = r.stdout.strip() or None
+                if v and v.startswith("b64:"):
+                    v = base64.urlsafe_b64decode(v[4:]).decode()
+                return v
             if self.kind == "secret-tool":
                 r = subprocess.run(["secret-tool", "lookup", "service", SERVICE, "account", self.account],
                                    capture_output=True, text=True)
@@ -209,7 +296,10 @@ class Store:
     def delete(self):
         if self.kind == "memory":
             self.mem = None
-        elif self.kind == "keychain":
+            return
+        self._cache, self._have = None, True
+        _stamp_touch()
+        if self.kind == "keychain":
             subprocess.run(["security", "delete-generic-password", "-a", self.account, "-s", SERVICE],
                            capture_output=True)
         elif self.kind == "secret-tool":
@@ -265,6 +355,9 @@ LOCAL_KEY = None          # set in serve()
 # A copied access or refresh token is useless without the private key. Standard library only
 # (RSA keygen and RS256 signing in Python), so the bridge still runs anywhere Python 3.9 does.
 # The key is created once and kept in the OS secret store. SLATFF_DPOP=off disables it.
+# Proof of concept, not production cryptography: no blinding, not constant time, and the private
+# key sits in the same store as the token. It protects a token that leaves this computer, not
+# against malware running as this user (docs/THREATS.md).
 DPOP = (SOURCES["dpop"][0] or "on").lower() != "off"     # MDM, environment or config; default on
 _SMALL_PRIMES = [p for p in range(3, 2000, 2) if all(p % q for q in range(3, int(p ** 0.5) + 1, 2))]
 
@@ -441,8 +534,9 @@ def accept(t, save=True):
     with _lock:
         _state.update(access=t["access_token"], exp=c.get("exp", 0), user=c.get("preferred_username"))
         if t.get("refresh_token"):
+            changed = t["refresh_token"] != _state["refresh"] or not store.cached()
             _state["refresh"] = t["refresh_token"]
-            if save:
+            if save and (changed or store.load() != t["refresh_token"]):
                 store.save(t["refresh_token"])
 
 
@@ -458,25 +552,33 @@ def logout():
     print(f"Refresh token removed ({store.describe()}).")
 
 
-def access_token():
+def access_token(check_store=False):
     """A valid access token, refreshed when less than 30 s remain. None if signed out.
 
     The secret store is the source of truth: if it holds a different refresh token than this
     process (a newer `login`, possibly as another user), the bridge switches to it. A rotated
     token is written back only if the store still holds this process's token, so a running
-    bridge never overwrites a newer sign-in."""
-    stored = store.load()
-    with _lock:
-        mine = _state["refresh"]
-        if stored and mine and stored != mine:          # newer login happened: adopt it
-            _state.update(access=None, exp=0, refresh=stored, user=None)
-            mine = stored
-        if not stored and mine:                         # logout happened: stop
-            _state.update(access=None, exp=0, refresh=None, user=None)
-            return None
-        if _state["access"] and _state["exp"] - time.time() > 30:
-            return _state["access"]
-        refresh = mine or stored
+    bridge never overwrites a newer sign-in.
+
+    The store itself is read rarely: at start, when another bridge command changed it (marker
+    file), when a refresh is due and on the keep-alive tick (check_store). Not per request."""
+    fresh = check_store or store_changed() or not store.cached()
+    while True:
+        stored = store.load(fresh=fresh)
+        with _lock:
+            mine = _state["refresh"]
+            if stored and mine and stored != mine:          # newer login happened: adopt it
+                _state.update(access=None, exp=0, refresh=stored, user=None)
+                mine = stored
+            if not stored and mine:                         # logout happened: stop
+                _state.update(access=None, exp=0, refresh=None, user=None)
+                return None
+            if _state["access"] and _state["exp"] - time.time() > 30:
+                return _state["access"]
+            refresh = mine or stored
+        if fresh or not refresh:
+            break
+        fresh = True                    # a refresh is due: let the store decide, read it once
     if not refresh:
         return None
     st, t = post_form(f"{ISSUER}/protocol/openid-connect/token", dpop=True, data={
@@ -484,10 +586,10 @@ def access_token():
     if st != 200:          # session ended in Keycloak (revoked, user disabled, timed out)
         with _lock:
             _state.update(access=None, exp=0, refresh=None)
-        if store.load() == refresh:
+        if store.load(fresh=True) == refresh:
             store.delete()
         return None
-    accept(t, save=(store.load() in (refresh, None)))
+    accept(t, save=(stored in (refresh, None)))
     return _state["access"]
 
 
@@ -547,7 +649,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
-        sys.stderr.write("bridge: " + fmt % args + "\n")
+        # the local key can be part of the path (/k/<key>/...): never write it to the log
+        sys.stderr.write("bridge: " + re.sub(r"/k/[^/ ?\"]+", "/k/***", fmt % args) + "\n")
 
     # helpers
     def _json(self, code, obj):
@@ -673,9 +776,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             up.close()
 
     def _dispatch(self, method):
+        # A web page can point its own host name at 127.0.0.1 (DNS rebinding). Its requests
+        # then carry that name in the Host header, so only the bridge's own address is served.
+        if (self.headers.get("Host") or "").strip().lower() not in ALLOWED_HOSTS:
+            sys.stderr.write("bridge: refused, unexpected Host header\n")
+            return self._json(403, {"error": {"message": "SLATFF bridge: unexpected Host header"}})
         if self.path == "/healthz":
             access_token()          # reflect a login or logout done since the last request
-            return self._json(200, {"ok": True, "signed_in_as": _state["user"], "ide": IDE})
+            out = {"ok": True, "signed_in": bool(_state["user"]), "ide": IDE}
+            if self._route() is not None:          # the user name only for a caller with the local key
+                out["signed_in_as"] = _state["user"]
+            return self._json(200, out)
         path = self._route()
         if path is None:
             sys.stderr.write("bridge: refused, wrong or missing local key (headers: %s)\n"
@@ -706,6 +817,9 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | ({"127.0.0.1", "localhost"} if PORT == 80 else set())
+
+
 def keep_alive(interval=240):
     """Refresh the access token every few minutes, so an idle IDE does not let the Keycloak
     session time out (SSO Session Idle, 30 min by default). Max session length still applies.
@@ -715,7 +829,7 @@ def keep_alive(interval=240):
         time.sleep(interval)
         with _lock:
             _state["exp"] = 0          # force a refresh on the next call
-        now = bool(access_token())
+        now = bool(access_token(check_store=True))      # the one regular read of the secret store
         if signed_in and not now:
             sys.stderr.write("bridge: Keycloak session ended; run: python3 bridge.py login\n")
         elif now and not signed_in:
@@ -745,8 +859,9 @@ def serve():
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:
+        # started by the LaunchAgent: exit 0, so launchd does not start it again and again
         die(f"Port {PORT} is in use, probably by another bridge. Stop it (Ctrl+C in its window, or: "
-            f"lsof -ti tcp:{PORT} | xargs kill) and start again.")
+            f"lsof -ti tcp:{PORT} | xargs kill) and start again.", code=0 if os.environ.get("SLATFF_AGENT") else 1)
     srv.serve_forever()
 
 
@@ -813,12 +928,21 @@ def agent(args):
     if sub == "uninstall":
         if os.path.exists(plist):
             os.remove(plist)
-        print("agent removed (sign-in and local key stay in the Keychain; use logout to end the session)")
+        print("agent removed (sign-in and local key stay in the Keychain; use logout to end the session,")
+        print("or remove everything with: python3 bridge.py uninstall --all)")
         return
     if sub != "install":
         die("usage: bridge.py agent install | uninstall | status")
     if not ISSUER or not GATEWAY:
         die("Not configured. Run configure first.")
+    # Without the Command Line Tools, /usr/bin/python3 is a placeholder that opens an install
+    # dialog. Started by launchd at every login, that dialog would keep coming back.
+    if subprocess.run(["xcode-select", "-p"], capture_output=True).returncode != 0:
+        die("The Command Line Tools are not installed, so /usr/bin/python3 cannot run the bridge. "
+            "Install them first: xcode-select --install")
+    if subprocess.run(["/usr/bin/python3", "-c", "import sys; assert sys.version_info >= (3, 9)"],
+                      capture_output=True).returncode != 0:
+        die("/usr/bin/python3 is missing or older than Python 3.9; the agent cannot run the bridge.")
     cfg = load_config()
     cfg.update(issuer=ISSUER, gateway=GATEWAY, client_id=CLIENT_ID, port=PORT, ide=IDE)
     os.makedirs(config_dir(), exist_ok=True)
@@ -833,10 +957,10 @@ def agent(args):
         plistlib.dump({
             "Label": AGENT_LABEL,
             "ProgramArguments": ["/usr/bin/python3", target, "serve"],
-            "EnvironmentVariables": {"PYTHONUNBUFFERED": "1"},
+            "EnvironmentVariables": {"PYTHONUNBUFFERED": "1", "SLATFF_AGENT": "1"},
             "RunAtLoad": True,
-            "KeepAlive": True,
-            "ThrottleInterval": 30,
+            "KeepAlive": {"SuccessfulExit": False},      # restart after a crash, not after a clean stop
+            "ThrottleInterval": 60,
             "LimitLoadToSessionType": "Aqua",
             "ProcessType": "Background",
             "StandardOutPath": log,
@@ -849,6 +973,43 @@ def agent(args):
     print(f"agent installed: {plist}")
     print(f"log: {log}")
     print("local key: python3 bridge.py key")
+
+
+def uninstall(args):
+    """Remove everything the bridge put on this computer: session, stored secrets, agent,
+    settings and log."""
+    if args[:1] != ["--all"]:
+        die("usage: bridge.py uninstall --all   (ends the session at Keycloak, removes the stored secrets, "
+            "the LaunchAgent, the settings and the log)")
+    if ISSUER:
+        try:
+            logout()
+        except Exception as e:                     # Keycloak not reachable: still clean up locally
+            print(f"Could not reach Keycloak to end the session ({e.__class__.__name__}); removing local data.")
+    for s in (store, key_store, Store(account="dpop-key", name="dpop-key")):
+        s.delete()
+    print(f"Stored secrets removed ({store.describe()}): refresh token, local key, DPoP key.")
+    paths = [CONFIG_FILE, STAMP, os.path.join(config_dir(), "bridge.py")]
+    if SYSTEM == "Darwin":
+        org_plist = f"/Library/LaunchAgents/{AGENT_LABEL}.plist"
+        if os.path.exists(org_plist):
+            print(f"The agent is installed by your organisation ({org_plist}); it is removed with their uninstall script.")
+        else:
+            subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{AGENT_LABEL}"], capture_output=True)
+            paths.append(os.path.expanduser(f"~/Library/LaunchAgents/{AGENT_LABEL}.plist"))
+        paths.append(os.path.expanduser("~/Library/Logs/slatff-ide-bridge.log"))
+    for path in paths:
+        try:
+            os.remove(path)
+            print(f"removed {path}")
+        except OSError:
+            pass
+    try:
+        os.rmdir(config_dir())
+        print(f"removed {config_dir()}")
+    except OSError:
+        pass
+    print("Done. The IDE setting (URL and key) is left in the IDE; remove it there.")
 
 
 def selftest_store():
@@ -874,6 +1035,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if cmd == "config":
         show_config()
+        sys.exit(0)
+    if cmd == "uninstall":
+        uninstall(sys.argv[2:])
         sys.exit(0)
     if not ISSUER or not GATEWAY:
         die("Not configured. Run: python3 bridge.py configure --issuer https://id.<domain>/realms/slatff "

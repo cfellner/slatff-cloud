@@ -47,12 +47,23 @@ Each user then signs in once:
 /usr/bin/python3 "/Library/Application Support/SLATFF/bridge.py" key | pbcopy
 ```
 
+## Keep the Jamf script current
+
+`dist/` is not in git, so the `bridge.py` inside `jamf-install-ide-bridge.sh` goes stale when the bridge changes.
+
+```sh
+python3 scripts/make-mdm-files.py --check    # fails when the embedded copy is not the current bridge.py
+python3 scripts/make-mdm-files.py            # make the files again
+```
+
 ## Step 4: Xcode controls
 
 | Profile | Key in payload `com.apple.dt.Xcode` | Source |
 |---|---|---|
 | coding assistant off | `CodingAssistantAllowExternalIntegrations` = false | Apple: Xcode docs, Mac restrictions (macOS 26) |
 | predictive code completion off | `IDEProhibitOnDeviceModelInteraction` = true | Apple: prevents Xcode Predictive Code Completion; macOS 15.1, not supervised ([restrictions for Mac](https://support.apple.com/guide/deployment/restrictions-for-mac-depba790e53/web)); to be tested |
+
+**Test Macs only.** Both profiles switch the feature off for the whole Mac and every user. Do not install them on a Mac you present or work from; remove them after the test.
 
 Record for each: what Xcode shows in Settings > Intelligence, whether the bridge provider still
 works, whether agents (Claude Agent, Codex) still work.

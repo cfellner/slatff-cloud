@@ -71,6 +71,16 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] bob (no role): Keycloak device sign-in succeeds, gateway returns an empty model list, Xcode shows "Unable to load models" (25 Nov 2026)
 - [x] Session ended in Keycloak (admin console sign-out): bridge detects it within 4 min, Xcode requests refused (25 Nov 2026)
 - [x] Offline: `bash ide-bridge/tests/run.sh` passes 40 checks incl. stable key, start without sign-in, managed settings (25 Nov 2026)
+- [x] Offline after the review of 11 Dec 2026: 53 checks pass on Linux, new: secret store read 1 to 3 times for about 25 requests, sign-in by another command picked up through the marker file, refused token removed, other `Host` header refused, `/healthz` without the key does not name the user, key in the path not in the request log, `uninstall --all` (11 Dec 2026)
+- [x] Keychain path with a stand-in for `security` on Linux: secrets on standard input only, base64 wrapping, old raw values still read (11 Dec 2026)
+- [ ] On the Mac, `security -i` path: `bridge.py selftest-store` passes without the fallback warning; after `login`, `security find-generic-password -s slatff-ide-bridge -a ide-bridge` shows the item
+- [ ] On the Mac: `ps -axww -o command` in a loop during `login` and `key new` shows no secret
+- [ ] On the Mac: with `SLATFF_STORE_TRACE=1`, 10 minutes idle plus 20 Xcode requests give about one `store read` per 4 minutes
+- [ ] On the Mac: agent installed again, sign-in, restart; no new `XPBehavioralDetection` at login (`log show --last 10m --predicate 'process == "syspolicyd"' | grep XPBehavioralDetection`)
+- [ ] On the Mac: `grep -c '/k/' ~/Library/Logs/slatff-ide-bridge.log` for the old log; new requests show `/k/***/`
+- [ ] On the Mac: `bridge.py uninstall --all` removes the three Keychain items, the agent, the settings folder and the log
+- [ ] `PUBLISH_IP=127.0.0.1`: port 443 on 127.0.0.1 only; sign-in and chat still work through the chosen route
+- [ ] `make-mdm-files.py --check` passes after the files were made again; Jamf install with the new script
 - [x] Local key unchanged after an agent restart; Xcode kept working without a new key (25 Nov 2026)
 - [x] `agent install`: agent running, signed in as carol, Xcode chat answered with llama3.2:3b (25 Nov 2026)
 - [ ] Agent still running after logout/login of the Mac user
