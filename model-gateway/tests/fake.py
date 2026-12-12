@@ -24,7 +24,8 @@ def dpop_jkt(r):
     h = jwt.get_unverified_header(proof)
     c = jwt.decode(proof, jwt.PyJWK(h["jwk"], algorithm=h["alg"]).key, algorithms=[h["alg"]], options={"verify_aud": False})
     assert h["typ"] == "dpop+jwt" and c["htm"] == "POST" and c["htu"].endswith("/protocol/openid-connect/token")
-    j = h["jwk"]; canon = json.dumps({"e": j["e"], "kty": j["kty"], "n": j["n"]}, separators=(",", ":"), sort_keys=True)
+    j = h["jwk"]; members = ("crv", "kty", "x", "y") if j["kty"] == "EC" else ("e", "kty", "n")
+    canon = json.dumps({m: j[m] for m in members}, separators=(",", ":"), sort_keys=True)
     return base64.urlsafe_b64encode(hashlib.sha256(canon.encode()).digest()).rstrip(b"=").decode()
 def user_token(lifetime=60, jkt=None):
     now = int(time.time())
@@ -58,6 +59,8 @@ async def device(r):
         "verification_uri_complete":"http://127.0.0.1:9001/device?user_code=ABCD-EFGH","expires_in":60,"interval":1})
 async def revoke(r):
     DEV["revoked"] = True; return web.json_response({"ok": True})
+async def reset(r):
+    DEV.update(polls=0, revoked=False, jkt=None); return web.json_response({"ok": True})
 async def token(r):
     f = await r.post()
     if f.get("grant_type") == "urn:ietf:params:oauth:grant-type:device_code":
@@ -122,7 +125,7 @@ async def main():
     a.router.add_post("/realms/slatff/protocol/openid-connect/token/introspect",introspect)
     a.router.add_get("/test/introspect",intro_test)
     a.router.add_get("/test/jkt",last_token)
-    a.router.add_post("/test/revoke",revoke)
+    a.router.add_post("/test/revoke",revoke); a.router.add_post("/test/reset",reset)
     b=web.Application(); b.router.add_get("/v1/models",models); b.router.add_post("/v1/chat/completions",chat); b.router.add_get("/test/seen",seen); b.router.add_get("/test/last-body", lambda r: web.json_response(SEEN.get("body")))
     for app,port in ((a,9001),(b,9002)):
         rn=web.AppRunner(app); await rn.setup(); await web.TCPSite(rn,"127.0.0.1",port).start()

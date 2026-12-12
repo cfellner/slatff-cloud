@@ -122,12 +122,30 @@ Observed:
 - `SLATFF_STORE_TRACE=1` logs every read of the secret store (`bridge: store read (...)`), to count them.
 - Not yet checked on a Mac: the `security -i` path and the XProtect result after a restart ([TESTING.md](TESTING.md)).
 
+## Hardware-bound key (macOS, 12 Dec 2026, not yet run on a Mac)
+
+Optional. The DPoP key moves from the Keychain into the Secure Enclave. It can sign, but it cannot be read or copied.
+
+```
+python3 ide-bridge/bridge.py hardware-key enable     # builds the helper, creates the key, ends the session
+python3 ide-bridge/bridge.py login
+python3 ide-bridge/bridge.py hardware-key status
+python3 ide-bridge/bridge.py hardware-key disable    # back to the software key
+```
+
+- What it adds: a copied token, and a copy of everything the bridge stores, are useless on another computer. Tokens are bound to a P-256 key (ES256) that exists only in this Mac's Secure Enclave.
+- What it does not add: software running as the user on this Mac can still ask for signatures while it runs there. That is the job of endpoint security, and ending the session at Keycloak stops it.
+- How: a small Swift helper (`ide-bridge/se-helper/slatff-se.swift`, CryptoKit) is built on the Mac with the Command Line Tools and kept in `~/Library/Application Support/slatff`. The bridge starts it once and sends it the data to sign. The bridge stores only an encrypted key reference.
+- If the setting says `secure-enclave` and the helper or the key is missing, the bridge stops with a reason. It does not go back to the software key by itself.
+- Setting: `dpop_key` in the config file, `SLATFF_DPOP_KEY`, or the managed preference `DPoPKey` (`software` or `secure-enclave`).
+- Open: run on a Mac ([TESTING.md](TESTING.md)); the helper is not signed; the Jamf install script does not ship it; Windows with a TPM key is not built.
+
 ## Limits
 
 - Chat only where the IDE uses this provider. Vendor agents and inline completions (Xcode Claude Agent and Codex, Copilot's own models) bypass it.
 - Tested with Xcode only ([IDES.md](IDES.md)).
 - Not a signed app. On macOS it runs as a LaunchAgent or in a terminal. An unsigned script that reads the Keychain can be flagged by XProtect or an endpoint security tool.
-- Any process running as the user can read the three Keychain items without a prompt ([THREATS.md](THREATS.md) 9).
+- Any process running as the user can read the three Keychain items without a prompt ([THREATS.md](THREATS.md) 9). With the hardware-bound key the DPoP key is no longer one of them.
 - The developer's computer must resolve and reach the SLATFF host names.
 
 ## Possible next steps

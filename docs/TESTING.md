@@ -155,6 +155,11 @@ that Keycloak, the gateway, kb-tool and Open WebUI start and trust the local CA.
 - [x] Keycloak offers RS256 for DPoP; ide-bridge requires bound tokens (26 Nov 2026)
 - [x] Live: bridge signs in again, Xcode works, audit shows "dpop": true (carol, llama3.2:3b, 26 Nov 2026 09:02)
 - [ ] Live: copied access token from the bridge refused at the gateway
+- [x] Offline bridge, hardware-bound key with a stand-in helper: enable, ES256 proof accepted, token bound to the P-256 key, no software key created, helper missing stops the bridge, disable (12 Dec 2026)
+- [ ] On the Mac: `bridge.py hardware-key enable` builds the helper and creates a key; `hardware-key status` shows the Secure Enclave as available
+- [ ] On the Mac: after `login`, Xcode works and the audit shows `"dpop": true`; Keycloak accepts the ES256 proof
+- [ ] On the Mac: the bridge started by the LaunchAgent can use the key after a restart
+- [ ] On the Mac: the stored key reference copied to another Mac is refused by the helper there
 - [x] Passkey set up for alice in Safari (Touch ID, Apple Passwords); sign-in with passkey, no password (26 Nov 2026)
 - [ ] Passkey from another device (iPhone, hybrid)
 

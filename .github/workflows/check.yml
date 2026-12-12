@@ -99,3 +99,8 @@ jobs:
           assert bridge.Store(account="ci-probe", name="ci-probe").load() is None
           print("OK: standard input path works, nothing in the process list, base64 and old values read, delete works")
           PY
+      - name: macOS, the Secure Enclave helper builds (hosted runners have no Secure Enclave to use it)
+        if: runner.os == 'macOS'
+        run: |
+          swiftc -O ide-bridge/se-helper/slatff-se.swift -o "$RUNNER_TEMP/slatff-se"
+          "$RUNNER_TEMP/slatff-se" available || echo "no Secure Enclave here, as expected on a virtual machine"

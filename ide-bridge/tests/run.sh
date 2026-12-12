@@ -6,7 +6,7 @@
 set -u
 cd "$(dirname "$0")"
 G=../../model-gateway
-W=$(mktemp -d); cp $G/tests/fake.py $G/gateway.py $G/policy.json ../bridge.py "$W"/; cd "$W"
+W=$(mktemp -d); cp $G/tests/fake.py $G/gateway.py $G/policy.json ../bridge.py fake-se.py "$W"/; cd "$W"
 python3 fake.py > fake.log 2>&1 & F=$!
 sleep 2
 ISS=http://127.0.0.1:9001/realms/slatff
@@ -131,5 +131,32 @@ echo "$OUT" | grep -E "^gateway .*-.*default" >/dev/null && echo "PASS unmanaged
 CO=$(SLATFF_MANAGED_DIR=$M SLATFF_CONFIG_DIR=$C SLATFF_TOKEN_STORE=file python3 bridge.py configure --issuer https://mine.example --gateway https://gw.example/gateway/v1)
 echo "$CO" | grep -q "not changed: issuer is set by your organisation" && grep -q gw.example "$C/ide-bridge.json" && ! grep -q mine.example "$C/ide-bridge.json" \
   && echo "PASS configure keeps managed settings, saves the others" || { echo "FAIL configure: $CO"; fail=1; }
+echo "--- part C: hardware-bound DPoP key (stand-in helper; the real Secure Enclave needs a Mac)"
+curl -s -X POST localhost:9001/test/reset >/dev/null
+HC=$W/cfgse; chmod +x $W/fake-se.py
+hw(){ SLATFF_CONFIG_DIR=$HC SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file SLATFF_SE_HELPER=$W/fake-se.py "$@"; }
+hw python3 bridge.py hardware-key enable > se.log 2>&1
+grep -q '"dpop_key": "secure-enclave"' $HC/ide-bridge.json && [ -s $HC/dpop-key-se ] \
+  && echo "PASS hardware-key enable stores the setting and the key reference" || { echo "FAIL hardware-key enable: $(cat se.log)"; fail=1; }
+SLATFF_CONFIG_DIR=$HC SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file SLATFF_SE_HELPER=$W/fake-se.py \
+  SLATFF_LOCAL_KEY=$KEY SLATFF_BRIDGE_PORT=11437 python3 -u bridge.py login-and-serve > bridge3.log 2>&1 & B3=$!
+trap 'kill $F $GW $B $B2 $B3 2>/dev/null' EXIT
+for i in $(seq 1 15); do curl -sf localhost:11437/healthz >/dev/null && break; sleep 1; done
+t 200 "chat with the hardware-bound key (ES256 proof accepted by the gateway)" localhost:11437/v1/chat/completions -H "$H" -d '{"model":"llama3.2:1b","messages":[{"role":"user","content":"hi"}]}'
+WANT=$(hw python3 -c "
+import bridge, json, hashlib, base64
+j = bridge.dpop_jwk(); assert j['kty'] == 'EC' and j['crv'] == 'P-256'
+c = json.dumps({m: j[m] for m in ('crv', 'kty', 'x', 'y')}, separators=(',', ':'), sort_keys=True)
+print(base64.urlsafe_b64encode(hashlib.sha256(c.encode()).digest()).rstrip(b'=').decode())")
+curl -s localhost:9001/test/jkt | grep -q "\"jkt\": \"$WANT\"" && [ -n "$WANT" ] \
+  && echo "PASS the token is bound to the helper's P-256 key" || { echo "FAIL hardware key binding"; fail=1; }
+[ ! -e $HC/dpop-key ] && echo "PASS no software DPoP key is created in hardware mode" || { echo "FAIL software key created"; fail=1; }
+MO=$(SLATFF_CONFIG_DIR=$HC SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file SLATFF_SE_HELPER=$W/missing \
+  SLATFF_BRIDGE_PORT=11438 python3 bridge.py serve 2>&1); [ $? -ne 0 ] && echo "$MO" | grep -q "hardware-key enable" \
+  && echo "PASS helper missing: the bridge stops with a reason, no silent return to the software key" || { echo "FAIL missing helper: $MO"; fail=1; }
+kill $B3 2>/dev/null
+hw python3 bridge.py hardware-key disable > se2.log 2>&1
+grep -q '"dpop_key": "software"' $HC/ide-bridge.json && [ ! -e $HC/dpop-key-se ] && [ ! -e $HC/refresh-token ] \
+  && echo "PASS hardware-key disable: setting back, key reference and session removed" || { echo "FAIL hardware-key disable: $(cat se2.log)"; fail=1; }
 SLATFF_TOKEN_STORE=auto python3 bridge.py selftest-store && echo "PASS OS secret store on this machine" || { echo "FAIL secret store"; fail=1; }
 exit $fail
