@@ -46,7 +46,9 @@ def https(connect_to, name, method, path, body=b""):
     """One HTTPS request to connect_to, asking for site `name` (SNI and Host). -> (status, body)"""
     try:
         raw = socket.create_connection((connect_to, 443), timeout=5)
-        s = ssl.create_default_context().wrap_socket(raw, server_hostname=name)
+        ctx = ssl.create_default_context()
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        s = ctx.wrap_socket(raw, server_hostname=name)
     except OSError as e:
         return 0, type(e).__name__.encode()
     try:
