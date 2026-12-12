@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline test of the IDE bridge: fake Keycloak (device flow, refresh, revocation), the real model
-# gateway, a fake model, and the bridge in memory-token mode. curl plays Xcode, Visual Studio
+# gateway, a fake model, and the bridge with a file as secret store. curl plays Xcode, Visual Studio
 # (OpenAI style) and Qt Creator (Ollama style). No network, no OS secret store.
 # Usage: bash ide-bridge/tests/run.sh   (python3 with aiohttp and PyJWT[crypto] for the fakes)
 set -u
@@ -14,7 +14,8 @@ OIDC_ISSUER=$ISS DPOP_REQUIRED_CLIENTS=ide-bridge UPSTREAM_URL=http://127.0.0.1:
   python3 gateway.py > gw.log 2>&1 & GW=$!
 for i in $(seq 1 10); do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
 KEY=local-test-key
-SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=memory SLATFF_LOCAL_KEY=$KEY \
+SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file SLATFF_CONFIG_DIR=$W/cfg0 \
+  SLATFF_STORE_TRACE=1 SLATFF_LOCAL_KEY=$KEY \
   SLATFF_IDE=qtcreator SLATFF_BRIDGE_PORT=11435 python3 -u bridge.py login-and-serve > bridge.log 2>&1 & B=$!
 trap 'kill $F $GW $B 2>/dev/null' EXIT
 for i in $(seq 1 15); do curl -sf localhost:11435/healthz >/dev/null && break; sleep 1; done
@@ -52,6 +53,13 @@ t 401 "wrong key in header" $X/v1/models -H "Authorization: Bearer nope"
 t 401 "no key" $X/api/tags
 t 401 "wrong key in path" $X/k/nope/api/tags
 t 404 "other paths not forwarded (tools)" $K/v1/tools/kb-search -d '{}'
+t 403 "request with another Host header refused (DNS rebinding)" $X/v1/models -H "$H" -H "Host: evil.example:11435"
+has "unexpected Host" "refusal names the Host header"
+curl -s $X/healthz > /tmp/br_out; grep -q '"ok": true' /tmp/br_out && ! grep -q signed_in_as /tmp/br_out \
+  && echo "PASS /healthz without the key does not name the user" || { echo "FAIL healthz leaks the user: $(cat /tmp/br_out)"; fail=1; }
+curl -s $X/healthz -H "$H" | grep -q '"signed_in_as": "alice"' && echo "PASS /healthz with the key names the user" || { echo "FAIL healthz with key"; fail=1; }
+grep -q '/k/\*\*\*/' bridge.log && ! grep '" [0-9][0-9][0-9] ' bridge.log | grep -q "$KEY" \
+  && echo "PASS local key in the path is not written to the request log" || { echo "FAIL key in request log"; fail=1; }
 echo "--- tokens and evidence"
 echo "waiting for the 40 s access token to need a refresh..."; sleep 12
 t 200 "access token refreshed silently" $K/api/chat -d '{"model":"llama3.2:1b","stream":false,"messages":[]}'
@@ -66,6 +74,8 @@ import json
 r=[json.loads(l) for l in open("audit/audit.jsonl")]
 assert r and all(x.get("dpop") for x in r if x.get("client")=="ide-bridge")
 PY2
+R=$(grep -c "store read (ide-bridge)" bridge.log)
+[ "$R" -ge 1 ] && [ "$R" -le 3 ] && echo "PASS secret store read $R time(s) for about 25 requests, not once per request" || { echo "FAIL store reads: $R"; fail=1; }
 curl -s -X POST localhost:9001/test/revoke >/dev/null
 echo "Keycloak session revoked; waiting until the bridge must refresh again..."; sleep 12
 t 403 "after revocation the bridge stops" $K/v1/models
@@ -80,13 +90,30 @@ echo "$NEWOUT" | grep -qF "$K3" && { echo "FAIL key new prints the key"; fail=1;
 [ -n "$K3" ] && [ "$K3" != "$K1" ] && echo "PASS key new replaces it" || { echo "FAIL key new"; fail=1; }
 [ "$(stat -c %a $C/local-key 2>/dev/null || stat -f %Lp $C/local-key)" = "600" ] && echo "PASS key file readable only by the user (file store)" || { echo "FAIL key file mode"; fail=1; }
 SLATFF_CONFIG_DIR=$C SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file \
-  SLATFF_BRIDGE_PORT=11436 python3 -u bridge.py serve > bridge2.log 2>&1 & B2=$!
+  SLATFF_STORE_TRACE=1 SLATFF_BRIDGE_PORT=11436 python3 -u bridge.py serve > bridge2.log 2>&1 & B2=$!
 trap 'kill $F $GW $B $B2 2>/dev/null' EXIT
 for i in $(seq 1 10); do curl -sf localhost:11436/healthz >/dev/null && break; sleep 1; done
 t 403 "serve starts without sign-in and refuses with a reason" localhost:11436/v1/models -H "x-api-key: $K3"
 has "not signed in" "message tells the user to sign in"
 grep -q "$K3" bridge2.log && { echo "FAIL key written to the log"; fail=1; } || echo "PASS key not written to a non-terminal log"
+for i in 1 2 3 4 5; do curl -s -o /dev/null localhost:11436/v1/models -H "x-api-key: $K3"; done
+R1=$(grep -c "store read (ide-bridge)" bridge2.log)
+[ "$R1" = "1" ] && echo "PASS signed out: the store is read once, not per request" || { echo "FAIL signed-out store reads: $R1"; fail=1; }
+SLATFF_CONFIG_DIR=$C SLATFF_ISSUER=$ISS SLATFF_GATEWAY=http://127.0.0.1:8080/v1 SLATFF_TOKEN_STORE=file \
+  python3 -c "import bridge; bridge.store.save('rt-from-another-login')" 2>/dev/null
+curl -s -o /dev/null localhost:11436/v1/models -H "x-api-key: $K3"
+grep -c "store read (ide-bridge)" bridge2.log > /tmp/br_r2; [ "$(cat /tmp/br_r2)" -gt "$R1" ] \
+  && echo "PASS a sign-in by another bridge command is picked up at the next request (marker file)" || { echo "FAIL marker not picked up"; fail=1; }
+[ ! -e $C/refresh-token ] && echo "PASS a refused refresh token is removed from the store" || { echo "FAIL refused token kept"; fail=1; }
 kill $B2 2>/dev/null
+echo "--- part B: uninstall --all"
+UO=$(SLATFF_CONFIG_DIR=$C SLATFF_TOKEN_STORE=file python3 bridge.py uninstall 2>&1); echo "$UO" | grep -q "usage: bridge.py uninstall --all" \
+  && [ -e $C/local-key ] && echo "PASS uninstall without --all changes nothing" || { echo "FAIL uninstall guard"; fail=1; }
+cp -r $C $W/cfg-keep
+SLATFF_CONFIG_DIR=$C SLATFF_TOKEN_STORE=file python3 bridge.py uninstall --all >/dev/null 2>&1
+[ ! -e $C/local-key ] && [ ! -e $C/dpop-key ] && [ ! -e $C/ide-bridge.json ] && [ ! -e $C ] \
+  && echo "PASS uninstall --all removes the secrets, the settings and the folder" || { echo "FAIL uninstall --all left: $(ls -A $C 2>/dev/null)"; fail=1; }
+rm -rf $C; mv $W/cfg-keep $C
 echo "--- part B: settings from MDM (managed preferences)"
 M=$W/managed; mkdir -p "$M/$(id -un)"
 python3 - "$M" "$(id -un)" <<'PY2'

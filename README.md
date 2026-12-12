@@ -9,6 +9,10 @@ tested on one Mac. Not for production.
 Ideas, design decisions and testing: Christoph Fellner. Code, scripts and documentation: written
 with an AI assistant. Details: [docs/PROVENANCE.md](docs/PROVENANCE.md#how-it-was-made).
 
+Try it on a test Mac or a virtual machine, not on a work computer: the IDE bridge is an unsigned
+script that uses the Keychain, and security tools may flag it. Known open issues:
+[docs/THREATS.md](docs/THREATS.md). Remove everything again: `python3 ide-bridge/bridge.py uninstall --all`.
+
 Who it is for and where to start: [docs/AUDIENCES.md](docs/AUDIENCES.md).
 Short forms explained: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 

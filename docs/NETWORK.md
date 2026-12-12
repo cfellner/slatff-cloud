@@ -27,6 +27,16 @@ only. Put it in `.env` as `CLOUDFLARE_API_TOKEN`. Never in chats, screenshots or
 
 Ollama on its default address (localhost only). Do not set `OLLAMA_HOST=0.0.0.0`.
 
+## 5. Demo on a shared network (conference, hotel)
+
+By default Caddy publishes port 443 on all addresses, so everyone on the same network reaches the sign-in page, and the Keycloak admin sign-in stays open to the local network by design (`harden.sh` step 5).
+
+- `.env`: `PUBLISH_IP=127.0.0.1`, then `docker compose up -d caddy`. Port 443 then answers on this computer only.
+- The SLATFF host names must then lead to this computer itself: the tunnel, or entries for `127.0.0.1` in `/etc/hosts` ([LOCAL.md](LOCAL.md)).
+- Leave the `meet` profile off: it publishes UDP 10000.
+- Check before presenting: `sudo lsof -nP -iTCP:443 -sTCP:LISTEN` shows `127.0.0.1:443` only.
+- Not tested yet.
+
 ## Troubleshooting
 
 | Symptom | Fix |

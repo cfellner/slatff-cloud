@@ -15,6 +15,7 @@ Host names come from .env (ID_HOST, AI_HOST). Nothing secret goes into these fil
   slatff-associated-domains.mobileconfig         authsrv:<ID_HOST> fetched directly by the Mac (no Apple CDN)
 
 Usage: python3 scripts/make-mdm-files.py [--ide xcode]
+       python3 scripts/make-mdm-files.py --check    is the bridge.py inside the Jamf script the current one?
 """
 import base64
 import os
@@ -76,7 +77,28 @@ def write_text(name, text, mode=0o644):
     print("wrote dist/mdm/" + name)
 
 
+def check():
+    """The Jamf install script carries bridge.py as base64. Fail when that copy is not the
+    current ide-bridge/bridge.py (dist/ is not in git, so it goes stale without notice)."""
+    path = os.path.join(OUT, "jamf-install-ide-bridge.sh")
+    try:
+        text = open(path).read()
+    except FileNotFoundError:
+        sys.exit("no dist/mdm/jamf-install-ide-bridge.sh: run scripts/make-mdm-files.py")
+    try:
+        embedded = base64.b64decode(text.split("<<'B64'\n", 1)[1].split("\nB64\n", 1)[0])
+    except (IndexError, ValueError):
+        sys.exit("dist/mdm/jamf-install-ide-bridge.sh: no embedded bridge.py found")
+    current = open(os.path.join(ROOT, "ide-bridge", "bridge.py"), "rb").read()
+    if embedded != current:
+        sys.exit("STALE: the bridge.py inside dist/mdm/jamf-install-ide-bridge.sh differs from "
+                 "ide-bridge/bridge.py. Run: python3 scripts/make-mdm-files.py")
+    print("OK: the Jamf install script carries the current ide-bridge/bridge.py")
+
+
 def main():
+    if "--check" in sys.argv:
+        return check()
     ide = sys.argv[sys.argv.index("--ide") + 1] if "--ide" in sys.argv else "xcode"
     e = env()
     os.makedirs(OUT, exist_ok=True)
@@ -99,8 +121,8 @@ def main():
         "Label": LABEL,
         "ProgramArguments": ["/bin/sh", "-c",
                              f"exec /usr/bin/python3 '{DIR}/bridge.py' serve >> \"$HOME/Library/Logs/slatff-ide-bridge.log\" 2>&1"],
-        "EnvironmentVariables": {"PYTHONUNBUFFERED": "1"},
-        "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 30,
+        "EnvironmentVariables": {"PYTHONUNBUFFERED": "1", "SLATFF_AGENT": "1"},
+        "RunAtLoad": True, "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": 60,
         "LimitLoadToSessionType": "Aqua", "ProcessType": "Background"}).decode()
     write_text("jamf-install-ide-bridge.sh", f"""#!/bin/bash
 # SLATFF IDE bridge for all users of this Mac. Jamf policy script, runs as root.
@@ -130,7 +152,8 @@ echo "SLATFF IDE bridge installed: {DIR}/bridge.py, /Library/LaunchAgents/{LABEL
 """, 0o755)
     write_text("jamf-uninstall-ide-bridge.sh", f"""#!/bin/bash
 # Removes the SLATFF IDE bridge installed by jamf-install-ide-bridge.sh. Runs as root.
-# Sign-ins and local keys stay in each user's Keychain.
+# Sign-ins and local keys stay in each user's Keychain. To remove those too, each user runs
+# this before the uninstall:  /usr/bin/python3 "{DIR}/bridge.py" uninstall --all
 U=$(/usr/bin/stat -f %Su /dev/console)
 if [ -n "$U" ] && [ "$U" != root ]; then
   /bin/launchctl bootout "gui/$(/usr/bin/id -u "$U")/{LABEL}" 2>/dev/null || true
@@ -143,12 +166,12 @@ echo "SLATFF IDE bridge removed"
     # 3. Xcode control tests (part B step 4)
     write_plist("xcode-coding-assistant-off.mobileconfig", profile(
         "cloud.slatff.profile.xcode-coding-assistant-off", "TEST Xcode coding assistant off",
-        "Test profile: CodingAssistantAllowExternalIntegrations = false (Apple: turns the coding assistant off).",
+        "TEST MACS ONLY. Turns the Xcode coding assistant off for the whole Mac: CodingAssistantAllowExternalIntegrations = false.",
         [payload("com.apple.dt.Xcode", "cloud.slatff.payload.xcode-coding-assistant-off", "Xcode",
                  {"CodingAssistantAllowExternalIntegrations": False})]))
     write_plist("xcode-on-device-models-off.mobileconfig", profile(
         "cloud.slatff.profile.xcode-on-device-models-off", "TEST Xcode on-device models off",
-        "Test profile: IDEProhibitOnDeviceModelInteraction = true (Apple: prevents Xcode Predictive Code Completion; macOS 15.1).",
+        "TEST MACS ONLY. Turns Xcode Predictive Code Completion off for the whole Mac: IDEProhibitOnDeviceModelInteraction = true (macOS 15.1).",
         [payload("com.apple.dt.Xcode", "cloud.slatff.payload.xcode-on-device-models-off", "Xcode",
                  {"IDEProhibitOnDeviceModelInteraction": True})]))
 
