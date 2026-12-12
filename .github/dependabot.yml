@@ -12,6 +12,8 @@ updates:
 
   - package-ecosystem: docker
     directories:
+      - /agents
+      - /assurance/garak
       - /caddy
       - /kb-tool
       - /model-gateway

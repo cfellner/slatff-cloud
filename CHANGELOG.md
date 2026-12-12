@@ -4,6 +4,7 @@ Proof of concept, no releases yet. Newest first. Each line is one pull request o
 
 ## December 2026
 
+- 12 Dec: Experimental parts added, each with its test status in [docs/TESTING.md](docs/TESTING.md): AI security controls ([docs/AI-SECURITY.md](docs/AI-SECURITY.md)), endpoint checks, agent in its own container, token check by introspection, optional DPoP key in the Secure Enclave.
 - 12 Dec: README opening: a place to learn, in line with the talk.
 - 12 Dec: Image versions set for Open WebUI (v0.14.0), Ollama (0.40.21) and cloudflared (2026.12.0). Dependabot file. CI checks that every image tag exists.
 - 12 Dec: IDE bridge review: fewer Keychain reads, no secrets on the command line, `bridge.py uninstall --all`, macOS job in CI (#19). Findings: [docs/THREATS.md](docs/THREATS.md).

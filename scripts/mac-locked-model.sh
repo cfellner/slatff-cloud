@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental (branch experimental/ai-security, no step number yet): lock the model behind the gateway and prove it on the live stack.
+# Experimental (no step number yet): lock the model behind the gateway and prove it on the live stack.
 # Starts llama.cpp's server with a key only the gateway knows, points the gateway at it and
 # tests: direct calls refused, calls through the gateway answered.
 # Usage: bash scripts/mac-locked-model.sh           start, switch the gateway, test

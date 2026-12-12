@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental (branch experimental/ai-security): prove the prompt scanner on the live stack.
+# Experimental: prove the prompt scanner on the live stack.
 # Turns the scanners on in model-gateway/policy.json, sends three requests with a real Keycloak
 # token, checks the answers and the audit log, then puts policy.json back as it was.
 # Usage: bash scripts/mac-scanner-check.sh

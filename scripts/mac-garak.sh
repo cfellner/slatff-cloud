@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental (branch experimental/ai-security): attack the model through the gateway with
+# Experimental: attack the model through the gateway with
 # garak and keep the report. The requests carry a real Keycloak token, so the gateway's rules
 # apply and every probe is in the audit log.
 # Usage: bash scripts/mac-garak.sh

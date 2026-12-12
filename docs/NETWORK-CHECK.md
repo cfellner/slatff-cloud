@@ -1,6 +1,6 @@
 # Which program talked to the model? (experimental)
 
-Branch `experimental/ai-security`. Not run yet, see [TESTING.md](TESTING.md).
+Experimental. Not run yet, see [TESTING.md](TESTING.md).
 
 The gateway logs who asked. It cannot see a program that goes around it. On the Mac that runs
 the stack, a packet capture with process names shows which program opened each connection.

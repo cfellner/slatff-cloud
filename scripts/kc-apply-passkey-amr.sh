@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental (branch experimental/ai-security): make Keycloak say in the token how the user
+# Experimental: make Keycloak say in the token how the user
 # signed in, so the gateway can require a passkey for chosen models (docs/AI-SECURITY.md).
 # Safe to re-run. Not run yet.
 # - adds the "amr" mapper to the clients whose tokens reach the gateway

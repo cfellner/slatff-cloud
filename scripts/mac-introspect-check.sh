@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental (branch experimental/ai-security): token check by introspection on the live stack
+# Experimental: token check by introspection on the live stack
 # (docs/MODEL-GATEWAY.md, "Token check by introspection").
 # Usage: bash scripts/mac-introspect-check.sh          switch the gateway to introspection, run the checks, leave it on
 #        bash scripts/mac-introspect-check.sh audit    last audit lines (user, agent, DPoP, decision)

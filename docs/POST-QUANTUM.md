@@ -1,6 +1,6 @@
 # Post-quantum: where this PoC stands (experimental)
 
-Branch `experimental/ai-security`. Written 4 Dec 2026 after the joint statement by NSA, CISA and
+Experimental. Written 4 Dec 2026 after the joint statement by NSA, CISA and
 ONCD of 2 Dec 2026. Analysis, offline tests and two live checks (5 Dec 2026); the rest is open
 in [TESTING.md](TESTING.md).
 What this repository uses, algorithm by algorithm: [THREATS.md](THREATS.md), cryptography.

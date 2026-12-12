@@ -1,6 +1,6 @@
 # SLATFF.Cloud
 
-> Branch `experimental/ai-security`: work in progress on top of `main`. One control per AI security layer, see [docs/AI-SECURITY.md](docs/AI-SECURITY.md). Only ticked boxes in [docs/TESTING.md](docs/TESTING.md) have run live.
+> Parts marked experimental are newer work. One control per AI security layer, see [docs/AI-SECURITY.md](docs/AI-SECURITY.md). Only ticked boxes in [docs/TESTING.md](docs/TESTING.md) have run live.
 
 A place to learn how open identity standards keep an organisation, not the AI vendor, in control
 of who and what may use AI. Self-hosted, built on Keycloak: Keycloak decides who may use which

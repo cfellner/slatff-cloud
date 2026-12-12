@@ -1,6 +1,6 @@
 # AI tools on the Mac (experimental)
 
-Branch `experimental/ai-security`. The gateway only sees agents that come through it. This page
+Experimental. The gateway only sees agents that come through it. This page
 is about the rest: finding AI tools on a Mac with [osquery](https://osquery.io) and limiting
 them with [Santa](https://github.com/northpolesec/santa). Both are open source and deployed by MDM.
 
