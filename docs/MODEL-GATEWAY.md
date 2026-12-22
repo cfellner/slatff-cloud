@@ -19,7 +19,7 @@ Open WebUI --(user token)--> model gateway --> Ollama
 | Keycloak | audience mapper `model-gateway` on client `open-webui` |
 | Policy | `model-gateway/policy.json`: `models`, `labels`, `tools` by realm role, `agents`; reloaded on change; unknown labels refused |
 | Labels | text markers `CLASSIFICATION: <LABEL>` in the prompt (for example from retrieved documents) |
-| Audit | volume `gateway-audit`, `/audit/audit.jsonl`; prompt text only if `GATEWAY_AUDIT_LOG_PROMPTS=true` |
+| Audit | volume `gateway-audit`, `/audit/audit.jsonl`; prompt text only if `GATEWAY_AUDIT_LOG_PROMPTS=true`. Known gap: no line is written if the file cannot be written or the connection drops mid-answer |
 | Model list | `GET /v1/models` without token returns the catalogue; with a token, filtered by role |
 
 Show recent decisions: `bash scripts/show-audit.sh`.
@@ -98,6 +98,10 @@ Off unless `policy.json` has a `scanners` entry:
 Pattern matching only: it misses secrets without a known shape and does not detect prompt
 injection. Input only; model output is not scanned. Tool calls are not scanned.
 
+Text is read from `messages`, `prompt` and `input` (text or a list of texts). A request with
+these fields in another form, for example token numbers, is refused with 400. A scanner name
+or action that is not in the table refuses every request with 503 until it is fixed.
+
 ## Passkey required for a model (experimental)
 
 ```json
@@ -119,7 +123,7 @@ sign-in step, and whether the claim survives the token exchange for an agent. No
 - Labels are text markers. Unlabelled content is not checked.
 - Role changes apply with the next token (5 min default), not instantly.
 - Trusts Keycloak signing keys fetched over HTTPS.
-- A minimal gateway written for this PoC, about 650 lines of Python. Maintained gateways cover
+- A minimal gateway written for this PoC, about 700 lines of Python. Maintained gateways cover
   the same checks and more: [agentgateway](https://agentgateway.dev) (open source) and
   [LiteLLM](https://docs.litellm.ai) (SSO and audit logs in its paid Enterprise edition). See
   [README, Related projects](../README.md#related-projects).

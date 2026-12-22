@@ -10,7 +10,7 @@ export PATH="/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/
 s() { echo; echo "=== $* ==="; }
 val() { grep "^$1=" .env | cut -d= -f2-; }
 setenv() { if grep -q "^$1=" .env; then sed -i '' "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
-KC_TARGET=26.8.2
+KC_TARGET=26.8.3
 NET=slatff_default
 cu() { docker run --rm --network "$NET" --entrypoint sh curlimages/curl:latest -c "$1"; }
 

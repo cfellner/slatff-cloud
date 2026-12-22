@@ -3,8 +3,8 @@ Copyright 2026 Christoph Fellner
 
 Licensed under the Apache License, Version 2.0.
 
-This repository contains configuration and documentation only. It does not include or
-redistribute the software it configures:
+This repository contains configuration, documentation and its own source code (Python, Java,
+Swift and shell). It does not include or redistribute the third-party software it configures:
 
   Keycloak (Apache-2.0)                    https://www.keycloak.org
   PostgreSQL (PostgreSQL License)          https://www.postgresql.org

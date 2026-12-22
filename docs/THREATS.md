@@ -81,7 +81,7 @@ RSA or elliptic curves has been published. What this PoC uses:
 - 256-bit curves (P-256, Ed25519) are the weakest point by the published reading of the US
   guidance, which names RSA 3072 and P-384 as stopgaps. So the realm key stays RSA and is not
   moved to ES256 or EdDSA. Passkeys here use P-256, and so does the optional Secure Enclave key of the IDE bridge.
-- An ML-DSA signature is over 3 KB, so a token grows past 4 KB. Header size limits at Caddy,
+- An ML-DSA signature is 2,420, 3,309 or 4,627 bytes depending on the parameter set (FIPS 204). In a token that is about 3.2 KB to 6.2 KB for the signature alone. Header size limits at Caddy,
   Open WebUI and the gateway are untested with tokens of that size.
 - Changing to another classical algorithm is not a fix. It is practice for the day a
   post-quantum signature is available in Keycloak and in the token libraries.
@@ -143,8 +143,9 @@ once token signing is merged. The gateway's token library (PyJWT) would need ML-
 - Git history: no private keys, tokens, secrets, LAN addresses or real host names.
 - 12 Dec 2026: GitHub secret scanning reports no secrets. CodeQL (default setup) runs on every change; its two findings so far are closed (one in a test stand-in, dismissed; one missing TLS minimum version, fixed). A clean scan is one layer, not proof.
 - `.env` and `backups/` are mode 600 and ignored by git; secrets are generated randomly.
-- Keycloak 26.8.2 is the current release ([release notes](https://www.keycloak.org/2026/11/keycloak-2682-released), 5 Nov 2026,
-  33 security fixes per [Keycloak Advisory Watch](https://buttondown.com/keycloak-advisory-watch/archive/keycloak-security-fixes-in-2682-8042/)).
+- Keycloak 26.8.3 is the version set in `.env.example` ([release notes](https://www.keycloak.org/2026/12/keycloak-2683-released), 15 Dec 2026).
+  It fixes, among others, a bypass in passwordless WebAuthn sign-in and an account takeover specific to 26.8.2.
+  The live steps in [TESTING.md](TESTING.md) ran on 26.8.2 and have not been re-run on 26.8.3.
   Keycloak lists most CVEs in release notes, not in GitHub advisories: watch the release notes.
 - [CVE-2026-97846](https://access.redhat.com/security/cve/CVE-2026-97846) (standard token exchange drops mTLS binding) needs mTLS-bound clients; none here.
 - Only port 443 (Caddy) and, with the meet profile, 10000/udp (Jitsi) are published.

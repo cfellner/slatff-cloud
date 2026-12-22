@@ -11,6 +11,7 @@ export PATH="/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/
 s() { echo; echo "=== $* ==="; }
 val() { grep "^$1=" .env | cut -d= -f2-; }
 ID=$(val ID_HOST); NET=slatff_default
+FAILS=0
 C() { docker run --rm --network "$NET" curlimages/curl:latest "$@"; }
 
 s date; date
@@ -56,14 +57,14 @@ TOKEN=$(docker run --rm --network "$NET" -e S="$SECRET" --entrypoint sh curlimag
   "curl -s -d grant_type=client_credentials -d client_id=gateway-selftest -d client_secret=\"\$S\" https://$ID/realms/slatff/protocol/openid-connect/token" \
   | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))')
 unset SECRET
-[ -n "$TOKEN" ] && echo "got a Keycloak access token for the test client (not shown)" || echo "FAIL: no token from Keycloak"
+[ -n "$TOKEN" ] && echo "got a Keycloak access token for the test client (not shown)" || { echo "FAIL: no token from Keycloak"; FAILS=$((FAILS+1)); }
 
 G=http://model-gateway:8080/v1/chat/completions
 t() { want=$1; name=$2; body=$3; auth=$4
   got=$(docker run --rm --network "$NET" -e T="$auth" -e B="$body" --entrypoint sh curlimages/curl:latest -c \
     'if [ -n "$T" ]; then H="Authorization: Bearer $T"; else H="X-No-Token: 1"; fi; curl -s -m 120 -o /tmp/o -w "%{http_code}" -H "$H" -H "Content-Type: application/json" -d "$B" '"$G"'; echo; head -c 160 /tmp/o')
   code=$(echo "$got" | head -1); detail=$(echo "$got" | tail -n +2)
-  if [ "$code" = "$want" ]; then echo "PASS $name ($code)"; else echo "FAIL $name: got $code, want $want"; fi
+  if [ "$code" = "$want" ]; then echo "PASS $name ($code)"; else echo "FAIL $name: got $code, want $want"; FAILS=$((FAILS+1)); fi
   echo "     $detail"; }
 t 200 "real model answers a permitted request" '{"model":"llama3.2:1b","messages":[{"role":"user","content":"Reply with the single word OK."}]}' "$TOKEN"
 t 403 "BOARD-ONLY content refused for an ai-user" '{"model":"llama3.2:1b","messages":[{"role":"system","content":"CLASSIFICATION: BOARD-ONLY test"},{"role":"user","content":"x"}]}' "$TOKEN"
@@ -98,3 +99,4 @@ else
 fi
 
 s "done"; echo "Step 3 finished. Output saved in logs/mac-step3.log."
+if [ "$FAILS" != 0 ]; then echo "Step 3: $FAILS check(s) failed."; exit 1; fi

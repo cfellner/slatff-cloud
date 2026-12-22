@@ -2,7 +2,8 @@
 
 Runs the core on one machine without a domain, without Cloudflare and without a public
 certificate. For trying SLATFF.Cloud out. The names end in `slatff.test` and work on this
-machine only.
+machine only. Port 443 is still published on all network addresses: set `PUBLISH_IP=127.0.0.1`
+in `.env` to keep it to this machine.
 
 Status: built 28 Nov 2026. Certificates, Caddy configuration and the Compose files are checked
 in CI ([check](../.github/workflows/check.yml), [local-mode](../.github/workflows/local-mode.yml)).
@@ -49,7 +50,7 @@ curl --cacert local/ca.crt https://id.slatff.test/realms/slatff/.well-known/open
 |---|---|---|
 | Names | `id.<your domain>`, DNS at Cloudflare | `id.slatff.test`, hosts file |
 | Certificate | Let's Encrypt, DNS challenge | Own CA from `scripts/local-certs.sh`, in `local/` |
-| Reachable from | Your network | This machine |
+| Reachable from | Your network | By name: this machine. Port 443: all addresses unless `PUBLISH_IP=127.0.0.1` |
 | Containers trust Keycloak's certificate | Public CA | CA bundle with the local CA added (`docker-compose.local.yml`) |
 
 Everything else is the same: same realm, same gateway, same policy, same audit log.

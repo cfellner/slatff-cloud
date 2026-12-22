@@ -70,6 +70,8 @@ AUDIENCE = os.environ.get("GATEWAY_AUDIENCE", "model-gateway")
 # INTROSPECT_CACHE_S seconds. Then no trust rests on the token's signature algorithm, and an
 # ended session is noticed within the cache time. Needs GATEWAY_CLIENT_SECRET.
 TOKEN_CHECK = os.environ.get("TOKEN_CHECK", "signature").lower()
+if TOKEN_CHECK not in ("signature", "introspect"):
+    raise SystemExit(f"TOKEN_CHECK must be 'signature' or 'introspect', not {TOKEN_CHECK!r}")
 INTROSPECT_URL = os.environ.get("INTROSPECT_URL", f"{ISSUER}/protocol/openid-connect/token/introspect")
 INTROSPECT_CACHE_S = max(0, int(os.environ.get("INTROSPECT_CACHE_S", "30")))
 _introspected = {}
@@ -88,7 +90,7 @@ DPOP_HTU_BASE = os.environ.get("DPOP_HTU_BASE", "").rstrip("/")   # public base,
 DPOP_REQUIRED_CLIENTS = {c.strip() for c in os.environ.get("DPOP_REQUIRED_CLIENTS", "").split(",") if c.strip()}
 DPOP_MAX_AGE = 60
 _dpop_seen = {}      # proof jti -> expiry (replay check)
-jwks = PyJWKClient(f"{ISSUER}/protocol/openid-connect/certs", cache_keys=True, lifespan=300)
+jwks = PyJWKClient(f"{ISSUER}/protocol/openid-connect/certs", lifespan=300)   # key set kept 300 s; no per-key cache, it has no expiry
 
 _policy = {"mtime": 0.0, "data": {}}
 
@@ -106,6 +108,8 @@ def policy():
                      len(d.get("labels", {})), len(d.get("tools", {})))
             if d.get("agents"):
                 log.info("policy: %d agents", len(d["agents"]))
+            for e in scanner_errors(d):
+                log.error("policy: scanner setting not valid: %s. Requests are refused until it is fixed", e)
     except Exception as e:  # keep the last good policy, or deny everything if none
         log.error("policy load failed: %s", e)
     return _policy["data"]
@@ -310,9 +314,28 @@ def prompt_text(body):
             parts.append(c)
         elif isinstance(c, list):
             parts += [p.get("text", "") for p in c if isinstance(p, dict)]
-    if isinstance(body.get("prompt"), str):
-        parts.append(body["prompt"])
+    for field in ("prompt", "input"):
+        v = body.get(field)
+        if isinstance(v, str):
+            parts.append(v)
+        elif isinstance(v, list):
+            parts += [x for x in v if isinstance(x, str)]
     return "\n".join(parts)
+
+
+def bad_shape(body):
+    """Reason if the request holds text in a form the gateway does not read, else None.
+    Read: messages[].content (text or parts), prompt and input (text or a list of texts)."""
+    msgs = body.get("messages")
+    if msgs is not None and not (isinstance(msgs, list) and all(isinstance(m, dict) for m in msgs)):
+        return "'messages' must be a list of objects"
+    for field in ("prompt", "input"):
+        v = body.get(field)
+        if v is None or isinstance(v, str):
+            continue
+        if not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+            return f"'{field}' must be text or a list of texts"
+    return None
 
 
 def amr_of(claims):
@@ -389,8 +412,20 @@ def map_texts(body, fn):
             for p in c:
                 if isinstance(p, dict) and isinstance(p.get("text"), str):
                     p["text"] = fn(p["text"])
-    if isinstance(body.get("prompt"), str):
-        body["prompt"] = fn(body["prompt"])
+    for field in ("prompt", "input"):
+        v = body.get(field)
+        if isinstance(v, str):
+            body[field] = fn(v)
+        elif isinstance(v, list):
+            body[field] = [fn(x) if isinstance(x, str) else x for x in v]
+
+
+def scanner_errors(pol):
+    """Scanner settings in policy.json that are not valid. Any entry here refuses requests."""
+    s = pol.get("scanners") or {}
+    if not isinstance(s, dict):
+        return ["scanners must be an object"]
+    return [f"{g}={a}" for g, a in s.items() if g not in SCANNERS or a not in ("block", "redact", "report")]
 
 
 def scan_prompt(body, pol):
@@ -399,8 +434,7 @@ def scan_prompt(body, pol):
     counts, blocked = {}, set()
     for group, action in (pol.get("scanners") or {}).items():
         if group not in SCANNERS or action not in ("block", "redact", "report"):
-            log.error("policy: unknown scanner %r or action %r, treated as block", group, action)
-            action = "block"
+            continue                                 # refused before this point, see scanner_errors()
 
         def fn(text, group=group, action=action):
             f = scan_text(text, group)
@@ -505,10 +539,15 @@ async def inference(request):
         body = await request.json()
     except Exception:
         return deny(400, "request body is not JSON", record)
+    if not isinstance(body, dict):
+        return deny(400, "request body is not a JSON object", record)
     model = body.get("model")
     record["model"] = model
     if not claims:
         return deny(401, f"a valid Keycloak token is required ({why})", record)
+    shape = bad_shape(body)
+    if shape:
+        return deny(400, shape, record)
     roles = roles_of(claims)
     pol = policy()
     if not allows(pol.get("models", {}).get(model), roles):
@@ -531,6 +570,10 @@ async def inference(request):
         if not allows(pol.get("labels", {}).get(label), roles):
             return deny(403, f"the prompt contains {label} content, which user "
                              f"'{record['user']}' is not entitled to", record)
+    bad = scanner_errors(pol)
+    if bad:
+        return deny(503, "the gateway's scanner settings are not valid (" + ", ".join(bad) + "); "
+                         "nothing was sent to the model", record)
     blocked, findings = scan_prompt(body, pol)       # may redact the body
     if findings:
         record["findings"] = findings                # types and counts only, never the text
