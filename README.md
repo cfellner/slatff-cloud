@@ -31,13 +31,14 @@ organisation runs itself, and enforces it at the model, at tools and between app
 AI governance combines policy with evidence that the policy is applied. SLATFF.Cloud provides
 the technical controls and the evidence. Each AI request is bound to an authenticated user
 (and to any agent acting on their behalf), authorised against that user's roles and recorded.
-Agents act only with the user's consent, and their access can be revoked at any time.
+Agents act only with the user's consent, and their access can be revoked at any time. A token
+already issued stays valid until it expires, unless the gateway checks tokens by introspection.
 
 | In scope | Out of scope |
 |---|---|
 | Identity-bound access to AI models, tools and data | AI use-case inventory and risk classification |
 | Delegated authority: an agent never exceeds the user it acts for | Policies, training, impact assessments |
-| Audit record for every access decision | Model testing and evaluation |
+| Audit record of access decisions (known gaps: [docs/MODEL-GATEWAY.md](docs/MODEL-GATEWAY.md)) | Model testing and evaluation |
 | Revocation of agent access | Legal and regulatory advice |
 | Self-hosted, based on open standards | |
 
@@ -153,7 +154,7 @@ The AI access part is not new. Maintained projects cover it:
 | [openDesk](https://www.opendesk.eu) | Sovereign workplace (Nextcloud, video, chat) with Keycloak in Univention Nubus; openDesk Edu adds Open WebUI with Ollama | Open source |
 
 These were reviewed after the gateway here was built. This PoC keeps its own gateway small
-(about 650 lines of Python) so the split is easy to follow: Keycloak decides, the gateway
+(about 700 lines of Python) so the split is easy to follow: Keycloak decides, the gateway
 enforces and logs. For production, use a maintained gateway. Running agentgateway in front of
 the same Keycloak is planned as step 12.
 

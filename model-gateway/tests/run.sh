@@ -44,7 +44,11 @@ OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-mod
 OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8084 \
   GATEWAY_CLIENT_SECRET=test-secret TOKEN_CHECK=introspect INTROSPECT_URL=http://127.0.0.1:9/introspect \
   POLICY_FILE=./policy.json AUDIT_FILE=./audit/audit-intro-down.jsonl python3 gateway.py > gw5.log 2>&1 & G5=$!
-trap 'kill $F $G $G2 $G3 $G4 $G5 $K 2>/dev/null' EXIT
+# Sixth gateway: a policy with a misspelt scanner name. Every request must be refused.
+python3 -c 'import json; p=json.load(open("policy.json")); p["scanners"]={"secrets":"block","secerts":"block"}; json.dump(p, open("policy-badscan.json","w"))'
+OIDC_ISSUER=$ISS UPSTREAM_URL=http://127.0.0.1:9002/v1 UPSTREAM_API_KEY=test-model-key GATEWAY_PORT=8085 \
+  POLICY_FILE=./policy-badscan.json AUDIT_FILE=./audit/audit-badscan.jsonl python3 gateway.py > gw6.log 2>&1 & G6=$!
+trap 'kill $F $G $G2 $G3 $G4 $G5 $G6 $K 2>/dev/null' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
 sleep 1
 A=$(python3 mint.py alice ai-user); C=$(python3 mint.py carol ai-admin,ai-user); B=$(python3 mint.py bob "")
@@ -241,6 +245,22 @@ t 200 "signature check, same token: still accepted until it expires (the differe
 t 503 "introspection: Keycloak not reachable, refused as a gateway fault" localhost:8084/v1/chat/completions -H "Authorization: Bearer $A" -d "$P"
 grep -q '"decision": "deny"' audit/audit-intro-down.jsonl && echo "PASS the unreachable case is in the audit log" || { echo "FAIL audit for unreachable"; fail=1; }
 curl -s localhost:8083/healthz | grep -q '"token_check": "introspect"' && echo "PASS health shows the token check mode" || { echo "FAIL health"; fail=1; }
+
+echo "--- review of 22 Dec 2026: request shapes, scanner settings, start-up"
+EMB=localhost:8080/v1/embeddings
+t 403 "embeddings: BOARD-ONLY text in input refused for alice" $EMB -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","input":"CLASSIFICATION: BOARD-ONLY x"}'
+t 403 "embeddings: label in a list of inputs refused" $EMB -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","input":["a","CLASSIFICATION: BOARD-ONLY x"]}'
+t 400 "embeddings: input that is not text is refused" $EMB -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","input":[1,2,3]}'
+t 403 "completions: label in a list of prompts refused" localhost:8080/v1/completions -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","prompt":["a","CLASSIFICATION: BOARD-ONLY x"]}'
+t 400 "body that is a list, not an object" $U -H "Authorization: Bearer $A" -d '[1]'
+t 400 "messages that are not objects" $U -H "Authorization: Bearer $A" -d '{"model":"llama3.2:1b","messages":["x"]}'
+t 403 "embeddings: secret in input blocked by the scanner" localhost:8082/v1/embeddings -H "Authorization: Bearer $A" -d "{\"model\":\"llama3.2:1b\",\"input\":\"key $AK\"}"
+grep -q "aws_access_key" /tmp/gw_out && echo "PASS refusal names the finding type" || { echo "FAIL embeddings scanner message: $(cat /tmp/gw_out)"; fail=1; }
+t 503 "misspelt scanner name: request refused, not passed unscanned" localhost:8085/v1/chat/completions -H "Authorization: Bearer $A" -d "$P"
+grep -q "scanner settings are not valid" /tmp/gw_out && grep -q "secerts" /tmp/gw_out && echo "PASS refusal names the setting" || { echo "FAIL scanner settings message: $(cat /tmp/gw_out)"; fail=1; }
+grep '"decision": "deny"' audit/audit-badscan.jsonl | grep -q "scanner settings are not valid" && echo "PASS the refusal is in the audit log" || { echo "FAIL audit for scanner settings"; fail=1; }
+OIDC_ISSUER=$ISS TOKEN_CHECK=introspekt GATEWAY_PORT=8086 POLICY_FILE=./policy.json AUDIT_FILE=./audit/x.jsonl timeout 10 python3 gateway.py > gw7.log 2>&1; rc=$?
+[ "$rc" = 1 ] && grep -q "TOKEN_CHECK must be" gw7.log && echo "PASS misspelt TOKEN_CHECK stops the gateway at start" || { echo "FAIL TOKEN_CHECK typo: exit $rc"; fail=1; }
 
 echo "--- evidence chain"
 python3 - <<'PY' && echo "PASS gateway and tool audit lines join on correlation ID and token ID" || { echo "FAIL evidence chain"; fail=1; }

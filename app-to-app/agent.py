@@ -187,12 +187,16 @@ def demo(expect_denied=False):
     if st == 200:
         st, x = redeem(r2["access_token"], client="other-app", secret=E("OTHER_SECRET"))
         check(st >= 400, "ID-JAG presented by another client is refused (client_id)", f"{st} {err(x)}")
+    else:
+        check(False, "ID-JAG presented by another client: not tested, no ID-JAG issued", f"{st} {err(r2)}")
     st, r3 = id_jag(idt)
     if st == 200:
         p = r3["access_token"].split(".")
         bad = p[0] + "." + p[1] + "." + ("A" if p[2][0] != "A" else "B") + p[2][1:]
         st, x = redeem(bad)
         check(st >= 400, "tampered ID-JAG is refused", f"{st} {err(x)}")
+    else:
+        check(False, "tampered ID-JAG: not tested, no ID-JAG issued", f"{st} {err(r3)}")
     st, x = id_jag(idt, audience="https://untrusted.example/realms/x")
     check(st == 400 and x.get("error") == "invalid_target", "untrusted audience: invalid_target", f"{st} {err(x)}")
     st, x = id_jag(idt, audience=[APPS_ISSUER, "https://second.example"])
@@ -212,8 +216,14 @@ def demo(expect_denied=False):
         if "notes.write" in got:
             print("KNOWN GAP app B granted notes.write although the ID-JAG only carried notes.read "
                   "(Keycloak takes scope from the request, not from the ID-JAG)")
-        else:
+        elif st == 200:
             check(True, "app B does not grant more scope than the ID-JAG carries", f"{st} {sorted(got)}")
+        elif 400 <= st < 500:
+            check(True, "app B refuses a request for more scope than the ID-JAG carries", f"{st} {err(a2)}")
+        else:
+            check(False, "scope check not conclusive: app B answered with an error", f"{st} {err(a2)}")
+    else:
+        check(False, "scope check: not tested, no ID-JAG issued", f"{st} {err(r4)}")
 
 
 if __name__ == "__main__":
