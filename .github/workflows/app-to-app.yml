@@ -1,5 +1,5 @@
 # Step 8, app-to-app access (docs/APP-TO-APP.md): build the Keycloak ID-JAG issuer extension
-# against Keycloak 26.8.2 and run the offline tests of the demo client and notes API.
+# against Keycloak 26.8.3 and run the offline tests of the demo client and notes API.
 name: app-to-app
 on:
   push:
