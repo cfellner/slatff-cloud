@@ -4,6 +4,7 @@ Proof of concept, no releases yet. Newest first. Each line is one pull request o
 
 ## December 2026
 
+- 22 Dec: Test status: gateway rebuilt in the running lab with the fixes of 22 Dec and checked with a fresh sign-in ([docs/TESTING.md](docs/TESTING.md)).
 - 22 Dec: `scripts/mac-upgrade-keycloak.sh`: upgrade a running Keycloak with a backup first, the extension rebuilt, and checks after. Keycloak 26.8.3 also set as compose fallback and in the extension build.
 - 22 Dec: First fixes from an independent second review. Keycloak 26.8.3 set (fixes a passwordless WebAuthn bypass; live steps not yet re-run). Gateway: refuses requests while a scanner setting is not valid, reads `input` and lists of prompts, stops on an unknown `TOKEN_CHECK`, keeps no signing key without expiry. `mac-step3.sh` and the app-to-app demo now fail when a check fails or cannot run. Wording corrected in README, NOTICE, LOCAL, MODEL-GATEWAY and THREATS.
 - 12 Dec: Docs review after the merges: unclear sentences, stale statements, the hardware-bound key on every page that mentions the bridge's key. Endpoint test in CI.
